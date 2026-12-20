@@ -4,3 +4,7 @@
 *.swo
 .idea/
 .vscode/
+/game_states.json
+/fixed_participants.json
+/比赛对局详情_*.csv
+/核心数据统计_*.csv
