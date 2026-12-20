@@ -1,0 +1,3 @@
+[env]
+# gpui 0.3.0 使用了尚未稳定的 std 特性（已在 vendor/gpui 中显式开启）
+RUSTC_BOOTSTRAP = "1"
