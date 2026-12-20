@@ -85,13 +85,26 @@ impl GameStatesFile {
     }
 
     pub fn load(path: &Path) -> Option<Self> {
-        let data = std::fs::read_to_string(path).ok()?;
-        serde_json::from_str(&data).ok()
+        let data = match std::fs::read_to_string(path) {
+            Ok(data) => data,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
+            Err(error) => {
+                eprintln!("读取状态文件失败 {}: {error}", path.display());
+                return None;
+            }
+        };
+        match serde_json::from_str(&data) {
+            Ok(file) => Some(file),
+            Err(error) => {
+                eprintln!("解析状态文件失败 {}: {error}", path.display());
+                None
+            }
+        }
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         let data = serde_json::to_string_pretty(self)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+            .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
         std::fs::write(path, data)
     }
 }

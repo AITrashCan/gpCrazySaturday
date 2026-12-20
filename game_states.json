@@ -1,0 +1,509 @@
+{
+  "state_history": [
+    {
+      "description": "初始状态",
+      "timestamp": 1,
+      "players": {
+        "赵六": {
+          "name": "赵六",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "2号台擂主",
+          "table_id": 2,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "郑十九": {
+          "name": "郑十九",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "3号台擂主",
+          "table_id": 3,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "周九": {
+          "name": "周九",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "4号台擂主",
+          "table_id": 4,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "郑三十五": {
+          "name": "郑三十五",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "5号台擂主",
+          "table_id": 5,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "周三十三": {
+          "name": "周三十三",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "6号台擂主",
+          "table_id": 6,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "周二十五": {
+          "name": "周二十五",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "7号台擂主",
+          "table_id": 7,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "王二十": {
+          "name": "王二十",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "8号台擂主",
+          "table_id": 8,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "王三十六": {
+          "name": "王三十六",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "9号台擂主",
+          "table_id": 9,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "赵二十二": {
+          "name": "赵二十二",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "1号台擂主",
+          "table_id": 1,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "吴十八": {
+          "name": "吴十八",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "2号台挑战者",
+          "table_id": 2,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "郑二十七": {
+          "name": "郑二十七",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "3号台挑战者",
+          "table_id": 3,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "赵十四": {
+          "name": "赵十四",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "4号台挑战者",
+          "table_id": 4,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "吴二十六": {
+          "name": "吴二十六",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "5号台挑战者",
+          "table_id": 5,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "孙三十二": {
+          "name": "孙三十二",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "6号台挑战者",
+          "table_id": 6,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "李十三": {
+          "name": "李十三",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "7号台挑战者",
+          "table_id": 7,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "王二十八": {
+          "name": "王二十八",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "8号台挑战者",
+          "table_id": 8,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "周十七": {
+          "name": "周十七",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "9号台挑战者",
+          "table_id": 9,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "吴三十四": {
+          "name": "吴三十四",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "1号台挑战者",
+          "table_id": 1,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "孙八": {
+          "name": "孙八",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "2号台候补",
+          "table_id": 2,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "李二十九": {
+          "name": "李二十九",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "3号台候补",
+          "table_id": 3,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "张三": {
+          "name": "张三",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "4号台候补",
+          "table_id": 4,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "郑十一": {
+          "name": "郑十一",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "5号台候补",
+          "table_id": 5,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "王五": {
+          "name": "王五",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "6号台候补",
+          "table_id": 6,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "王十二": {
+          "name": "王十二",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "7号台候补",
+          "table_id": 7,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "吴十": {
+          "name": "吴十",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "8号台候补",
+          "table_id": 8,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "钱二十三": {
+          "name": "钱二十三",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "9号台候补",
+          "table_id": 9,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "李二十一": {
+          "name": "李二十一",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "1号台候补",
+          "table_id": 1,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "孙二十四": {
+          "name": "孙二十四",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "孙十六": {
+          "name": "孙十六",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "钱三十一": {
+          "name": "钱三十一",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "钱十五": {
+          "name": "钱十五",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "钱七": {
+          "name": "钱七",
+          "initial_lives": 2,
+          "current_lives": 2,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "赵三十": {
+          "name": "赵三十",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        },
+        "李四": {
+          "name": "李四",
+          "initial_lives": 3,
+          "current_lives": 3,
+          "position": "场外候补",
+          "table_id": null,
+          "wins": 0,
+          "losses": 0,
+          "streak": 0,
+          "max_streak": 0
+        }
+      },
+      "tables": {
+        "1": {
+          "table_id": 1,
+          "host": "赵二十二",
+          "challenger": "吴三十四",
+          "waiting": [
+            "李二十一"
+          ],
+          "active": true
+        },
+        "2": {
+          "table_id": 2,
+          "host": "赵六",
+          "challenger": "吴十八",
+          "waiting": [
+            "孙八"
+          ],
+          "active": true
+        },
+        "3": {
+          "table_id": 3,
+          "host": "郑十九",
+          "challenger": "郑二十七",
+          "waiting": [
+            "李二十九"
+          ],
+          "active": true
+        },
+        "4": {
+          "table_id": 4,
+          "host": "周九",
+          "challenger": "赵十四",
+          "waiting": [
+            "张三"
+          ],
+          "active": true
+        },
+        "5": {
+          "table_id": 5,
+          "host": "郑三十五",
+          "challenger": "吴二十六",
+          "waiting": [
+            "郑十一"
+          ],
+          "active": true
+        },
+        "6": {
+          "table_id": 6,
+          "host": "周三十三",
+          "challenger": "孙三十二",
+          "waiting": [
+            "王五"
+          ],
+          "active": true
+        },
+        "7": {
+          "table_id": 7,
+          "host": "周二十五",
+          "challenger": "李十三",
+          "waiting": [
+            "王十二"
+          ],
+          "active": true
+        },
+        "8": {
+          "table_id": 8,
+          "host": "王二十",
+          "challenger": "王二十八",
+          "waiting": [
+            "吴十"
+          ],
+          "active": true
+        },
+        "9": {
+          "table_id": 9,
+          "host": "王三十六",
+          "challenger": "周十七",
+          "waiting": [
+            "钱二十三"
+          ],
+          "active": true
+        }
+      },
+      "outside_waiting": [
+        "孙二十四",
+        "孙十六",
+        "钱三十一",
+        "钱十五",
+        "钱七",
+        "赵三十",
+        "李四"
+      ],
+      "eliminated": [],
+      "game_state": "running",
+      "winner": null,
+      "tables_to_close": {},
+      "closing_tables": {},
+      "leftover_tables_queue": [],
+      "match_records": [],
+      "initial_table_count": 9,
+      "game_name": "111",
+      "table_priority": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        1
+      ],
+      "table_close_order": [
+        1,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ]
+    }
+  ],
+  "current_state_index": 0,
+  "max_states": 10000
+}

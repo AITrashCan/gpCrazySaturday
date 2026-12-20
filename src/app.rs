@@ -63,6 +63,42 @@ pub enum Screen {
     FixedParticipants,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SidebarTab {
+    #[default]
+    OutsideWaiting,
+    Eliminated,
+    MatchRecords,
+    Stats,
+}
+
+impl SidebarTab {
+    pub const ALL: [SidebarTab; 4] = [
+        Self::OutsideWaiting,
+        Self::Eliminated,
+        Self::MatchRecords,
+        Self::Stats,
+    ];
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::OutsideWaiting => 0,
+            Self::Eliminated => 1,
+            Self::MatchRecords => 2,
+            Self::Stats => 3,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OutsideWaiting => "场外候补区",
+            Self::Eliminated => "已淘汰选手区",
+            Self::MatchRecords => "对局详情",
+            Self::Stats => "核心数据",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastKind {
     Success,
@@ -83,33 +119,33 @@ pub enum DialogState {
         name: Entity<InputState>,
         order: Entity<InputState>,
         count: i32,
-        error: String,
+        error: SharedString,
     },
     EditPlayer {
         player: PlayerId,
         name: Entity<InputState>,
         hp: i32,
-        error: String,
+        error: SharedString,
     },
     Confirm {
         title: &'static str,
-        message: String,
+        message: SharedString,
         action: ConfirmAction,
-        error: String,
+        error: SharedString,
     },
     Destiny {
         player: Option<PlayerId>,
         hp: i32,
-        error: String,
+        error: SharedString,
     },
     Quit {
         player: Option<PlayerId>,
-        error: String,
+        error: SharedString,
     },
     Join {
         name: Entity<InputState>,
         hp: i32,
-        error: String,
+        error: SharedString,
     },
 }
 
@@ -138,12 +174,12 @@ pub fn parse_table_ids(order: &str) -> Result<Vec<i32>, &'static str> {
 
 pub fn default_order_for_count(count: i32) -> Vec<i32> {
     let count = count.clamp(MIN_TABLES, MAX_TABLES) as usize;
-    let mut ids = vec![2, 3, 4, 5, 6, 7, 8, 9, 1];
-    if count > ids.len() {
-        ids.extend(10..10 + (count - ids.len()) as i32);
+    let mut table_ids = vec![2, 3, 4, 5, 6, 7, 8, 9, 1];
+    if count > table_ids.len() {
+        table_ids.extend(10..10 + (count - table_ids.len()) as i32);
     }
-    ids.truncate(count);
-    ids
+    table_ids.truncate(count);
+    table_ids
 }
 
 pub fn make_input(
@@ -163,15 +199,23 @@ pub fn make_input(
     })
 }
 
+fn input_value(input: &Entity<InputState>, cx: &App) -> String {
+    input.read_with(cx, |state, _cx| state.value().trim().to_string())
+}
+
+fn focus_input(input: &Entity<InputState>, window: &mut Window, cx: &mut App) {
+    input.update(cx, |state, cx| state.focus(window, cx));
+}
+
 pub struct CrazySaturdayApp {
     pub game: Game,
     pub fixed: FixedParticipantManager,
     pub screen: Screen,
-    pub active_tab: usize,
+    pub active_tab: SidebarTab,
     pub stats_sort: StatsSortField,
     pub stats_reverse: bool,
     pub selected_player: Option<PlayerId>,
-    pub selected_fixed: Option<String>,
+    pub selected_fixed: Option<SharedString>,
     pub dialog: Option<DialogState>,
 
     pub setup_name: Entity<InputState>,
@@ -205,12 +249,26 @@ impl CrazySaturdayApp {
                 }
             },
         );
+        let fixed_inputs = [&fixed_name, &fixed_contact, &fixed_email, &fixed_address];
+        let mut subscriptions = vec![setup_sub];
+        for input in fixed_inputs {
+            let fixed_sub = cx.subscribe_in(
+                input,
+                window,
+                |this, _input, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        this.add_or_update_fixed(window, cx);
+                    }
+                },
+            );
+            subscriptions.push(fixed_sub);
+        }
 
         Self {
             game: Game::new(),
             fixed: FixedParticipantManager::default_file(),
             screen: Screen::Setup,
-            active_tab: 0,
+            active_tab: SidebarTab::OutsideWaiting,
             stats_sort: StatsSortField::MaxStreak,
             stats_reverse: true,
             selected_player: None,
@@ -224,7 +282,7 @@ impl CrazySaturdayApp {
             fixed_email,
             fixed_address,
             fixed_hp: 2,
-            _subscriptions: vec![setup_sub],
+            _subscriptions: subscriptions,
             dialog_subs: Vec::new(),
         }
     }
@@ -234,7 +292,7 @@ impl CrazySaturdayApp {
     // ------------------------------------------------------------------
 
     pub fn toast(
-        &mut self,
+        &self,
         window: &mut Window,
         cx: &mut App,
         kind: ToastKind,
@@ -256,7 +314,7 @@ impl CrazySaturdayApp {
         cx.notify();
     }
 
-    fn set_dialog_error(&mut self, message: impl Into<String>, cx: &mut Context<Self>) {
+    fn set_dialog_error(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         let message = message.into();
         if let Some(dialog) = self.dialog.as_mut() {
             match dialog {
@@ -278,7 +336,7 @@ impl CrazySaturdayApp {
         cx: &mut Context<Self>,
         kind: DialogSubmitKind,
     ) {
-        let sub = cx.subscribe_in(
+        let subscription = cx.subscribe_in(
             input,
             window,
             move |this, _input, event: &InputEvent, window, cx| {
@@ -287,7 +345,37 @@ impl CrazySaturdayApp {
                 }
             },
         );
-        self.dialog_subs.push(sub);
+        self.dialog_subs.push(subscription);
+    }
+
+    fn subscribe_dialog_change(
+        &mut self,
+        input: &Entity<InputState>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let subscription = cx.subscribe_in(
+            input,
+            window,
+            |this, _input, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    if let Some(dialog) = this.dialog.as_mut() {
+                        match dialog {
+                            DialogState::Start { error, .. }
+                            | DialogState::EditPlayer { error, .. }
+                            | DialogState::Join { error, .. } => {
+                                *error = SharedString::default();
+                            }
+                            DialogState::Confirm { .. }
+                            | DialogState::Destiny { .. }
+                            | DialogState::Quit { .. } => {}
+                        }
+                    }
+                    cx.notify();
+                }
+            },
+        );
+        self.dialog_subs.push(subscription);
     }
 
     pub fn submit_dialog(
@@ -311,7 +399,7 @@ impl CrazySaturdayApp {
     // ------------------------------------------------------------------
 
     pub fn add_setup_player(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.setup_name.read(cx).value().trim().to_string();
+        let name = input_value(&self.setup_name, cx);
         if name.is_empty() {
             self.toast(window, cx, ToastKind::Warning, "请输入选手姓名！");
             cx.notify();
@@ -353,7 +441,12 @@ impl CrazySaturdayApp {
             cx.notify();
             return;
         };
-        if let Some(index) = self.game.players.iter().position(|p| p.id == player_id) {
+        if let Some(index) = self
+            .game
+            .players
+            .iter()
+            .position(|player| player.id == player_id)
+        {
             self.game.remove_player(index);
             self.selected_player = None;
         }
@@ -368,6 +461,7 @@ impl CrazySaturdayApp {
         };
         if self.game.player(player_id).is_none() {
             self.selected_player = None;
+            cx.notify();
             return;
         }
         self.open_edit_player(player_id, window, cx);
@@ -413,17 +507,17 @@ impl CrazySaturdayApp {
             return;
         };
         let name = player.name.clone();
-        let hp = player.initial_lives;
+        let initial_lives = player.initial_lives;
         let input = make_input(window, cx, "选手姓名", Some(&name));
         self.dialog_subs.clear();
         self.subscribe_dialog_enter(&input, window, cx, DialogSubmitKind::EditPlayer);
-        let focus_input = input.clone();
-        focus_input.update(cx, |state, cx| state.focus(window, cx));
+        self.subscribe_dialog_change(&input, window, cx);
+        focus_input(&input, window, cx);
         self.dialog = Some(DialogState::EditPlayer {
             player: player_id,
             name: input,
-            hp,
-            error: String::new(),
+            hp: initial_lives,
+            error: SharedString::default(),
         });
         cx.notify();
     }
@@ -432,7 +526,7 @@ impl CrazySaturdayApp {
         let extracted = match self.dialog.as_ref() {
             Some(DialogState::EditPlayer {
                 player, name, hp, ..
-            }) => Some((*player, name.read(cx).value().trim().to_string(), *hp)),
+            }) => Some((*player, input_value(name, cx), *hp)),
             _ => None,
         };
         let Some((player_id, name, hp)) = extracted else {
@@ -450,7 +544,7 @@ impl CrazySaturdayApp {
             .game
             .players
             .iter()
-            .any(|p| p.id != player_id && p.name == name)
+            .any(|player| player.id != player_id && player.name == name)
         {
             self.set_dialog_error(format!("选手'{name}'已存在！"), cx);
             return;
@@ -490,13 +584,14 @@ impl CrazySaturdayApp {
         self.dialog_subs.clear();
         self.subscribe_dialog_enter(&name_input, window, cx, DialogSubmitKind::Start);
         self.subscribe_dialog_enter(&order_input, window, cx, DialogSubmitKind::Start);
-        let focus_input = name_input.clone();
-        focus_input.update(cx, |state, cx| state.focus(window, cx));
+        self.subscribe_dialog_change(&name_input, window, cx);
+        self.subscribe_dialog_change(&order_input, window, cx);
+        focus_input(&name_input, window, cx);
         self.dialog = Some(DialogState::Start {
             name: name_input,
             order: order_input,
             count: 9,
-            error: String::new(),
+            error: SharedString::default(),
         });
         cx.notify();
     }
@@ -513,7 +608,7 @@ impl CrazySaturdayApp {
         };
         *count = (*count + delta).clamp(MIN_TABLES, MAX_TABLES);
         let new_count = *count;
-        *error = String::new();
+        *error = SharedString::default();
         let order_input = order.clone();
         let text = default_order_for_count(new_count)
             .iter()
@@ -528,11 +623,7 @@ impl CrazySaturdayApp {
         let extracted = match self.dialog.as_ref() {
             Some(DialogState::Start {
                 name, order, count, ..
-            }) => Some((
-                name.read(cx).value().trim().to_string(),
-                order.read(cx).value().trim().to_string(),
-                *count,
-            )),
+            }) => Some((input_value(name, cx), input_value(order, cx), *count)),
             _ => None,
         };
         let Some((game_name, order_text, count)) = extracted else {
@@ -547,9 +638,9 @@ impl CrazySaturdayApp {
             return;
         }
         let table_ids = match parse_table_ids(&order_text) {
-            Ok(ids) => ids,
-            Err(err) => {
-                self.set_dialog_error(format!("{err}！"), cx);
+            Ok(table_ids) => table_ids,
+            Err(error) => {
+                self.set_dialog_error(format!("{error}！"), cx);
                 return;
             }
         };
@@ -560,12 +651,18 @@ impl CrazySaturdayApp {
             );
             return;
         }
-        let mut seen = HashSet::new();
-        if table_ids.iter().any(|id| !seen.insert(*id)) {
+        let mut seen_table_ids = HashSet::new();
+        if table_ids
+            .iter()
+            .any(|table_id| !seen_table_ids.insert(*table_id))
+        {
             self.set_dialog_error("桌号顺序中存在重复的桌号！", cx);
             return;
         }
-        if table_ids.iter().any(|id| !(0..=99).contains(id)) {
+        if table_ids
+            .iter()
+            .any(|table_id| !(0..=99).contains(table_id))
+        {
             self.set_dialog_error("桌号必须在0-99之间！", cx);
             return;
         }
@@ -583,11 +680,23 @@ impl CrazySaturdayApp {
             .game
             .players
             .iter()
-            .map(|p| (p.name.clone(), p.initial_lives))
+            .map(|player| (player.name.clone(), player.initial_lives))
             .collect();
 
         if Path::new(DEFAULT_STATE_FILE).exists() {
-            let _ = std::fs::remove_file(DEFAULT_STATE_FILE);
+            match std::fs::remove_file(DEFAULT_STATE_FILE) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    eprintln!("删除旧状态文件失败: {error}");
+                    self.toast(
+                        window,
+                        cx,
+                        ToastKind::Warning,
+                        format!("删除旧状态文件失败：{error}"),
+                    );
+                }
+            }
         }
 
         let mut game = Game::new();
@@ -601,14 +710,12 @@ impl CrazySaturdayApp {
             }
         }
 
+        // start_game 内部的 save_state("初始状态") 已负责落盘
         let started = game.start_game(Some(table_ids), &game_name);
-        if started {
-            let _ = game.save_states_to_file();
-        }
 
         self.game = game;
         self.selected_player = None;
-        self.active_tab = 0;
+        self.active_tab = SidebarTab::OutsideWaiting;
         self.stats_sort = StatsSortField::MaxStreak;
         self.stats_reverse = true;
         self.close_dialog(cx);
@@ -645,7 +752,7 @@ impl CrazySaturdayApp {
             self.selected_player = None;
             self.dialog = None;
             self.dialog_subs.clear();
-            self.active_tab = 0;
+            self.active_tab = SidebarTab::OutsideWaiting;
             self.screen = if self.game.game_state == GameState::Finished {
                 Screen::Finished
             } else {
@@ -699,7 +806,12 @@ impl CrazySaturdayApp {
                 ToastKind::Success,
                 "已进入当前状态，之后的状态已删除！",
             ),
-            Err(err) => self.toast(window, cx, ToastKind::Error, format!("保存状态失败：{err}")),
+            Err(error) => self.toast(
+                window,
+                cx,
+                ToastKind::Error,
+                format!("保存状态失败：{error}"),
+            ),
         }
         self.selected_player = None;
         self.screen = if self.game.game_state == GameState::Finished {
@@ -719,7 +831,7 @@ impl CrazySaturdayApp {
                 ToastKind::Success,
                 format!("成功导出到：{filename}"),
             ),
-            Err(err) => self.toast(window, cx, ToastKind::Error, format!("导出失败：{err}")),
+            Err(error) => self.toast(window, cx, ToastKind::Error, format!("导出失败：{error}")),
         }
         cx.notify();
     }
@@ -739,7 +851,7 @@ impl CrazySaturdayApp {
                 ToastKind::Success,
                 format!("成功导出到：{filename}"),
             ),
-            Err(err) => self.toast(window, cx, ToastKind::Error, format!("导出失败：{err}")),
+            Err(error) => self.toast(window, cx, ToastKind::Error, format!("导出失败：{error}")),
         }
         cx.notify();
     }
@@ -771,14 +883,15 @@ impl CrazySaturdayApp {
             "确定要让 {table_id} 号台的 {} 判负离场吗？\n\n当前HP: {}/{}",
             player.name, player.current_lives, player.initial_lives
         );
+        self.dialog_subs.clear();
         self.dialog = Some(DialogState::Confirm {
             title: "确认判负离场",
-            message,
+            message: message.into(),
             action: ConfirmAction::Eliminate {
                 player: player_id,
                 table_id,
             },
-            error: String::new(),
+            error: SharedString::default(),
         });
         cx.notify();
     }
@@ -816,11 +929,12 @@ impl CrazySaturdayApp {
         let message = format!(
             "确定要撤掉 {table_id} 号球台吗？\n\n该球台当前状态：\n{players_info}\n\n撤台后，该球台的选手将移至场外候补区。"
         );
+        self.dialog_subs.clear();
         self.dialog = Some(DialogState::Confirm {
             title: "确认撤台",
-            message,
+            message: message.into(),
             action: ConfirmAction::CloseTable { table_id },
-            error: String::new(),
+            error: SharedString::default(),
         });
         cx.notify();
     }
@@ -851,7 +965,7 @@ impl CrazySaturdayApp {
         let name = self
             .game
             .player(player_id)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
         if self.game.eliminate_player(player_id, table_id) {
             self.game.fill_leftover_tables();
@@ -914,8 +1028,8 @@ impl CrazySaturdayApp {
             .game
             .players
             .iter()
-            .filter(|p| !p.is_eliminated())
-            .map(|p| p.id)
+            .filter(|player| !player.is_eliminated())
+            .map(|player| player.id)
             .collect();
         if active.is_empty() {
             self.toast(window, cx, ToastKind::Warning, "没有可逆天改命的选手！");
@@ -926,44 +1040,51 @@ impl CrazySaturdayApp {
             .selected_player
             .filter(|id| active.contains(id))
             .unwrap_or(active[0]);
-        let hp = self
+        let current_lives = self
             .game
             .player(chosen)
-            .map(|p| p.current_lives)
+            .map(|player| player.current_lives)
             .unwrap_or(1);
+        self.dialog_subs.clear();
         self.dialog = Some(DialogState::Destiny {
             player: Some(chosen),
-            hp,
-            error: String::new(),
+            hp: current_lives,
+            error: SharedString::default(),
         });
         cx.notify();
     }
 
     pub fn select_destiny_player(&mut self, player_id: PlayerId, cx: &mut Context<Self>) {
-        let Some(hp) = self.game.player(player_id).map(|p| p.current_lives) else {
+        let Some(hp) = self
+            .game
+            .player(player_id)
+            .map(|player| player.current_lives)
+        else {
             return;
         };
         if let Some(DialogState::Destiny {
             player,
-            hp: cur_hp,
+            hp: current_hp,
             error,
             ..
         }) = self.dialog.as_mut()
         {
             *player = Some(player_id);
-            *cur_hp = hp;
-            *error = String::new();
+            *current_hp = hp;
+            *error = SharedString::default();
         }
         cx.notify();
     }
 
     pub fn set_destiny_hp(&mut self, hp: i32, cx: &mut Context<Self>) {
         if let Some(DialogState::Destiny {
-            hp: cur_hp, error, ..
+            hp: current_hp,
+            error,
+            ..
         }) = self.dialog.as_mut()
         {
-            *cur_hp = hp;
-            *error = String::new();
+            *current_hp = hp;
+            *error = SharedString::default();
         }
         cx.notify();
     }
@@ -997,41 +1118,53 @@ impl CrazySaturdayApp {
                     format!("{name} 的生命值已从 {old_hp} 改为 {new_hp}！"),
                 );
             }
-            Err(err) => self.set_dialog_error(err, cx),
+            Err(error) => self.set_dialog_error(error, cx),
         }
     }
 
     pub fn quit_candidates(&self) -> Vec<(PlayerId, String, String)> {
-        let mut list = Vec::new();
+        let mut candidates = Vec::new();
         for table in &self.game.tables {
-            if let Some(id) = table.host
-                && let Some(p) = self.game.player(id)
-                && !p.is_eliminated()
+            if let Some(player_id) = table.host
+                && let Some(player) = self.game.player(player_id)
+                && !player.is_eliminated()
             {
-                list.push((id, p.name.clone(), format!("{}号台擂主", table.table_id)));
+                candidates.push((
+                    player_id,
+                    player.name.clone(),
+                    format!("{}号台擂主", table.table_id),
+                ));
             }
-            if let Some(id) = table.challenger
-                && let Some(p) = self.game.player(id)
-                && !p.is_eliminated()
+            if let Some(player_id) = table.challenger
+                && let Some(player) = self.game.player(player_id)
+                && !player.is_eliminated()
             {
-                list.push((id, p.name.clone(), format!("{}号台挑战者", table.table_id)));
+                candidates.push((
+                    player_id,
+                    player.name.clone(),
+                    format!("{}号台挑战者", table.table_id),
+                ));
             }
-            for &id in &table.waiting {
-                if let Some(p) = self.game.player(id)
-                    && !p.is_eliminated()
+            for &player_id in &table.waiting {
+                if let Some(player) = self.game.player(player_id)
+                    && !player.is_eliminated()
                 {
-                    list.push((id, p.name.clone(), format!("{}号台候补", table.table_id)));
+                    candidates.push((
+                        player_id,
+                        player.name.clone(),
+                        format!("{}号台候补", table.table_id),
+                    ));
                 }
             }
         }
-        for &id in &self.game.outside_waiting {
-            if let Some(p) = self.game.player(id)
-                && !p.is_eliminated()
+        for &player_id in &self.game.outside_waiting {
+            if let Some(player) = self.game.player(player_id)
+                && !player.is_eliminated()
             {
-                list.push((id, p.name.clone(), "场外候补".to_string()));
+                candidates.push((player_id, player.name.clone(), "场外候补".to_string()));
             }
         }
-        list
+        candidates
     }
 
     pub fn open_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1045,9 +1178,10 @@ impl CrazySaturdayApp {
             .selected_player
             .filter(|id| candidates.iter().any(|c| c.0 == *id))
             .unwrap_or(candidates[0].0);
+        self.dialog_subs.clear();
         self.dialog = Some(DialogState::Quit {
             player: Some(chosen),
-            error: String::new(),
+            error: SharedString::default(),
         });
         cx.notify();
     }
@@ -1055,7 +1189,7 @@ impl CrazySaturdayApp {
     pub fn select_quit_player(&mut self, player_id: PlayerId, cx: &mut Context<Self>) {
         if let Some(DialogState::Quit { player, error }) = self.dialog.as_mut() {
             *player = Some(player_id);
-            *error = String::new();
+            *error = SharedString::default();
         }
         cx.notify();
     }
@@ -1075,7 +1209,7 @@ impl CrazySaturdayApp {
         let name = self
             .game
             .player(player_id)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
         if self.game.player_quit(player_id) {
             self.close_dialog(cx);
@@ -1095,32 +1229,32 @@ impl CrazySaturdayApp {
         let input = make_input(window, cx, "请输入选手姓名", None);
         self.dialog_subs.clear();
         self.subscribe_dialog_enter(&input, window, cx, DialogSubmitKind::Join);
-        let focus_input = input.clone();
-        focus_input.update(cx, |state, cx| state.focus(window, cx));
+        self.subscribe_dialog_change(&input, window, cx);
+        focus_input(&input, window, cx);
         self.dialog = Some(DialogState::Join {
             name: input,
             hp: 3,
-            error: String::new(),
+            error: SharedString::default(),
         });
         cx.notify();
     }
 
     pub fn set_join_hp(&mut self, hp: i32, cx: &mut Context<Self>) {
         if let Some(DialogState::Join {
-            hp: cur_hp, error, ..
+            hp: current_hp,
+            error,
+            ..
         }) = self.dialog.as_mut()
         {
-            *cur_hp = hp;
-            *error = String::new();
+            *current_hp = hp;
+            *error = SharedString::default();
         }
         cx.notify();
     }
 
     pub fn submit_join(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let extracted = match self.dialog.as_ref() {
-            Some(DialogState::Join { name, hp, .. }) => {
-                Some((name.read(cx).value().trim().to_string(), *hp))
-            }
+            Some(DialogState::Join { name, hp, .. }) => Some((input_value(name, cx), *hp)),
             _ => None,
         };
         let Some((name, hp)) = extracted else {
@@ -1128,6 +1262,10 @@ impl CrazySaturdayApp {
         };
         if name.is_empty() {
             self.set_dialog_error("选手姓名不能为空！", cx);
+            return;
+        }
+        if !valid_name_start(&name) {
+            self.set_dialog_error("姓名首字符必须是中文或大小写字母！", cx);
             return;
         }
         if !(HP_MIN..=HP_MAX).contains(&hp) {
@@ -1145,7 +1283,7 @@ impl CrazySaturdayApp {
                     format!("{name}(HP:{hp}) 已加入场外候补区！"),
                 );
             }
-            Err(err) => self.set_dialog_error(err, cx),
+            Err(error) => self.set_dialog_error(error, cx),
         }
     }
 
@@ -1192,7 +1330,7 @@ impl CrazySaturdayApp {
         let Some(participant) = self.fixed.get_participant(name).cloned() else {
             return;
         };
-        self.selected_fixed = Some(name.to_string());
+        self.selected_fixed = Some(name.into());
         self.fixed_hp = participant.initial_hp;
         let entries = [
             (self.fixed_name.clone(), participant.name.clone()),
@@ -1207,11 +1345,11 @@ impl CrazySaturdayApp {
     }
 
     pub fn add_or_update_fixed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let name = self.fixed_name.read(cx).value().trim().to_string();
-        let contact = self.fixed_contact.read(cx).value().trim().to_string();
-        let email = self.fixed_email.read(cx).value().trim().to_string();
-        let address = self.fixed_address.read(cx).value().trim().to_string();
-        let hp = self.fixed_hp;
+        let name = input_value(&self.fixed_name, cx);
+        let contact = input_value(&self.fixed_contact, cx);
+        let email = input_value(&self.fixed_email, cx);
+        let address = input_value(&self.fixed_address, cx);
+        let initial_hp = self.fixed_hp;
         if name.is_empty() {
             self.toast(window, cx, ToastKind::Error, "姓名不能为空！");
             cx.notify();
@@ -1227,7 +1365,7 @@ impl CrazySaturdayApp {
             cx.notify();
             return;
         }
-        if !(HP_MIN..=HP_MAX).contains(&hp) {
+        if !(HP_MIN..=HP_MAX).contains(&initial_hp) {
             self.toast(
                 window,
                 cx,
@@ -1237,19 +1375,14 @@ impl CrazySaturdayApp {
             cx.notify();
             return;
         }
-        let participant = FixedParticipant::new(name.clone(), contact, email, address, hp);
+        let participant = FixedParticipant::new(name.clone(), contact, email, address, initial_hp);
         if let Some(old_name) = self.selected_fixed.clone() {
-            if !self.fixed.update_participant(&old_name, participant) {
-                self.toast(
-                    window,
-                    cx,
-                    ToastKind::Error,
-                    format!("更新失败：选手'{name}'已存在！"),
-                );
+            if let Err(error) = self.fixed.update_participant(&old_name, participant) {
+                self.toast(window, cx, ToastKind::Error, format!("更新失败：{error}"));
                 cx.notify();
                 return;
             }
-            self.selected_fixed = Some(name.clone());
+            self.selected_fixed = Some(name.clone().into());
             self.toast(
                 window,
                 cx,
@@ -1257,17 +1390,12 @@ impl CrazySaturdayApp {
                 format!("已更新固定参赛选手：{name}"),
             );
         } else {
-            if !self.fixed.add_participant(participant) {
-                self.toast(
-                    window,
-                    cx,
-                    ToastKind::Error,
-                    format!("选手'{name}'已存在！"),
-                );
+            if let Err(error) = self.fixed.add_participant(participant) {
+                self.toast(window, cx, ToastKind::Error, error);
                 cx.notify();
                 return;
             }
-            self.selected_fixed = Some(name.clone());
+            self.selected_fixed = Some(name.clone().into());
             self.toast(
                 window,
                 cx,
@@ -1289,29 +1417,33 @@ impl CrazySaturdayApp {
             cx.notify();
             return;
         };
+        self.dialog_subs.clear();
         self.dialog = Some(DialogState::Confirm {
             title: "确认删除",
-            message: format!("确定要删除固定参赛选手「{name}」吗？"),
-            action: ConfirmAction::DeleteFixed { name },
-            error: String::new(),
+            message: format!("确定要删除固定参赛选手「{name}」吗？").into(),
+            action: ConfirmAction::DeleteFixed {
+                name: name.to_string(),
+            },
+            error: SharedString::default(),
         });
         cx.notify();
     }
 
     fn perform_delete_fixed(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.fixed.delete_participant(name) {
-            self.close_dialog(cx);
-            if self.selected_fixed.as_deref() == Some(name) {
-                self.clear_fixed_form(window, cx);
+        match self.fixed.delete_participant(name) {
+            Ok(()) => {
+                self.close_dialog(cx);
+                if self.selected_fixed.as_deref() == Some(name) {
+                    self.clear_fixed_form(window, cx);
+                }
+                self.toast(
+                    window,
+                    cx,
+                    ToastKind::Success,
+                    format!("已删除固定参赛选手：{name}"),
+                );
             }
-            self.toast(
-                window,
-                cx,
-                ToastKind::Success,
-                format!("已删除固定参赛选手：{name}"),
-            );
-        } else {
-            self.set_dialog_error("删除失败！", cx);
+            Err(error) => self.set_dialog_error(format!("删除失败：{error}"), cx),
         }
     }
 
@@ -1327,11 +1459,13 @@ impl CrazySaturdayApp {
 
     pub fn set_edit_hp(&mut self, hp: i32, cx: &mut Context<Self>) {
         if let Some(DialogState::EditPlayer {
-            hp: cur_hp, error, ..
+            hp: current_hp,
+            error,
+            ..
         }) = self.dialog.as_mut()
         {
-            *cur_hp = hp;
-            *error = String::new();
+            *current_hp = hp;
+            *error = SharedString::default();
         }
         cx.notify();
     }

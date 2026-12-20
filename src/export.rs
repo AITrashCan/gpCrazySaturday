@@ -15,21 +15,23 @@ fn write_csv_with_bom(path: &Path, rows: &[Vec<String>]) -> Result<(), String> {
     {
         let mut writer = csv::Writer::from_writer(&mut buffer);
         for row in rows {
-            writer.write_record(row).map_err(|e| e.to_string())?;
+            writer
+                .write_record(row)
+                .map_err(|error| error.to_string())?;
         }
-        writer.flush().map_err(|e| e.to_string())?;
+        writer.flush().map_err(|error| error.to_string())?;
     }
-    std::fs::write(path, buffer).map_err(|e| e.to_string())
+    std::fs::write(path, buffer).map_err(|error| error.to_string())
 }
 
 /// 导出比赛对局详情 CSV。返回生成的文件名。
 pub fn export_match_records(
     game: &Game,
     now: &NaiveDateTime,
-    dir: &Path,
+    directory: &Path,
 ) -> Result<String, String> {
     let filename = format!("比赛对局详情_{}.csv", timestamp_for_filename(now));
-    let path = dir.join(&filename);
+    let path = directory.join(&filename);
 
     let mut rows: Vec<Vec<String>> = Vec::new();
     rows.push(vec![
@@ -47,10 +49,14 @@ pub fn export_match_records(
             String::new(),
         ]);
     } else {
-        let mut i = 0;
-        while i + 1 < game.match_records.len() {
-            let winner_record = &game.match_records[i];
-            let loser_record = &game.match_records[i + 1];
+        let mut record_index = 0;
+        while record_index < game.match_records.len() {
+            let winner_record = &game.match_records[record_index];
+            let loser_name = game
+                .match_records
+                .get(record_index + 1)
+                .map(|record| record.player_name.clone())
+                .unwrap_or_default();
             rows.push(vec![
                 winner_record.table_id.to_string(),
                 winner_record
@@ -58,9 +64,9 @@ pub fn export_match_records(
                     .format("%Y-%m-%d %H:%M:%S")
                     .to_string(),
                 winner_record.player_name.clone(),
-                loser_record.player_name.clone(),
+                loser_name,
             ]);
-            i += 2;
+            record_index += 2;
         }
     }
 
@@ -74,10 +80,10 @@ pub fn export_streak_stats(
     sort_field: StatsSortField,
     reverse: bool,
     now: &NaiveDateTime,
-    dir: &Path,
+    directory: &Path,
 ) -> Result<String, String> {
     let filename = format!("核心数据统计_{}.csv", timestamp_for_filename(now));
-    let path = dir.join(&filename);
+    let path = directory.join(&filename);
 
     let mut rows: Vec<Vec<String>> = Vec::new();
     rows.push(vec![
@@ -102,16 +108,16 @@ pub fn export_streak_stats(
         ]);
     } else {
         let sorted_ids = game.sorted_player_ids(sort_field, reverse);
-        for (i, id) in sorted_ids.into_iter().enumerate() {
-            if let Some(p) = game.player(id) {
+        for (index, player_id) in sorted_ids.into_iter().enumerate() {
+            if let Some(player) = game.player(player_id) {
                 rows.push(vec![
-                    (i + 1).to_string(),
-                    p.name.clone(),
-                    p.max_streak.to_string(),
-                    p.streak.to_string(),
-                    p.wins.to_string(),
-                    p.losses.to_string(),
-                    p.win_rate_text(),
+                    (index + 1).to_string(),
+                    player.name.clone(),
+                    player.max_streak.to_string(),
+                    player.streak.to_string(),
+                    player.wins.to_string(),
+                    player.losses.to_string(),
+                    player.win_rate_text(),
                 ]);
             }
         }
@@ -123,5 +129,8 @@ pub fn export_streak_stats(
 
 /// 获取默认导出目录（当前工作目录）。
 pub fn current_dir() -> PathBuf {
-    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+    std::env::current_dir().unwrap_or_else(|error| {
+        eprintln!("获取当前工作目录失败，回退到 .: {error}");
+        PathBuf::from(".")
+    })
 }

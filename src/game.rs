@@ -114,55 +114,68 @@ impl Game {
     // 查询辅助
     // ------------------------------------------------------------------
 
-    pub fn player(&self, id: PlayerId) -> Option<&Player> {
-        self.players.iter().find(|p| p.id == id)
+    pub fn player(&self, player_id: PlayerId) -> Option<&Player> {
+        self.players.iter().find(|player| player.id == player_id)
     }
 
-    pub fn player_mut(&mut self, id: PlayerId) -> Option<&mut Player> {
-        self.players.iter_mut().find(|p| p.id == id)
+    pub fn player_mut(&mut self, player_id: PlayerId) -> Option<&mut Player> {
+        self.players
+            .iter_mut()
+            .find(|player| player.id == player_id)
     }
 
     #[allow(dead_code)]
-    pub fn player_name(&self, id: Option<PlayerId>) -> String {
-        id.and_then(|id| self.player(id))
-            .map(|p| p.name.clone())
+    pub fn player_name(&self, player_id: Option<PlayerId>) -> String {
+        player_id
+            .and_then(|player_id| self.player(player_id))
+            .map(|player| player.name.clone())
             .unwrap_or_default()
     }
 
-    fn player_index(&self, id: PlayerId) -> Option<usize> {
-        self.players.iter().position(|p| p.id == id)
+    fn player_index(&self, player_id: PlayerId) -> Option<usize> {
+        self.players
+            .iter()
+            .position(|player| player.id == player_id)
     }
 
     #[allow(dead_code)]
     fn player_id_by_name(&self, name: &str) -> Option<PlayerId> {
-        self.players.iter().find(|p| p.name == name).map(|p| p.id)
+        self.players
+            .iter()
+            .find(|player| player.name == name)
+            .map(|player| player.id)
     }
 
     fn table_index(&self, table_id: i32) -> Option<usize> {
-        self.tables.iter().position(|t| t.table_id == table_id)
+        self.tables
+            .iter()
+            .position(|table| table.table_id == table_id)
     }
 
     pub fn get_table_by_id(&self, table_id: i32) -> Option<&Table> {
-        self.tables.iter().find(|t| t.table_id == table_id)
+        self.tables.iter().find(|table| table.table_id == table_id)
     }
 
-    fn set_position(&mut self, id: PlayerId, position: String, table_id: Option<i32>) {
-        if let Some(p) = self.player_mut(id) {
-            p.position = position;
-            p.table_id = table_id;
+    fn set_position(&mut self, player_id: PlayerId, position: String, table_id: Option<i32>) {
+        if let Some(player) = self.player_mut(player_id) {
+            player.position = position;
+            player.table_id = table_id;
         }
     }
 
     pub fn is_name_duplicate(&self, name: &str) -> bool {
-        self.players.iter().any(|p| p.name == name)
+        self.players.iter().any(|player| player.name == name)
     }
 
     pub fn get_active_tables_count(&self) -> usize {
-        self.tables.iter().filter(|t| t.active).count()
+        self.tables.iter().filter(|table| table.active).count()
     }
 
     pub fn get_remaining_players_count(&self) -> usize {
-        self.players.iter().filter(|p| !p.is_eliminated()).count()
+        self.players
+            .iter()
+            .filter(|player| !player.is_eliminated())
+            .count()
     }
 
     pub fn take_table_closures(&mut self) -> Vec<(i32, String)> {
@@ -179,34 +192,37 @@ impl Game {
 
     /// 获取球台选手信息
     pub fn get_table_players_info(&self, table: &Table) -> String {
-        let mut lines = Vec::new();
-        if let Some(host) = table.host.and_then(|id| self.player(id)) {
-            lines.push(format!(
+        let mut player_lines = Vec::new();
+        if let Some(host) = table.host.and_then(|player_id| self.player(player_id)) {
+            player_lines.push(format!(
                 "擂主: {}({}/{})",
                 host.name, host.current_lives, host.initial_lives
             ));
         }
-        if let Some(ch) = table.challenger.and_then(|id| self.player(id)) {
-            lines.push(format!(
+        if let Some(challenger) = table
+            .challenger
+            .and_then(|player_id| self.player(player_id))
+        {
+            player_lines.push(format!(
                 "挑战者: {}({}/{})",
-                ch.name, ch.current_lives, ch.initial_lives
+                challenger.name, challenger.current_lives, challenger.initial_lives
             ));
         }
-        for (i, pid) in table.waiting.iter().enumerate() {
-            if let Some(p) = self.player(*pid) {
-                lines.push(format!(
+        for (index, player_id) in table.waiting.iter().enumerate() {
+            if let Some(player) = self.player(*player_id) {
+                player_lines.push(format!(
                     "候补{}: {}({}/{})",
-                    i + 1,
-                    p.name,
-                    p.current_lives,
-                    p.initial_lives
+                    index + 1,
+                    player.name,
+                    player.current_lives,
+                    player.initial_lives
                 ));
             }
         }
-        if lines.is_empty() {
+        if player_lines.is_empty() {
             "无选手".to_string()
         } else {
-            lines.join("\n")
+            player_lines.join("\n")
         }
     }
 
@@ -232,8 +248,8 @@ impl Game {
     }
 
     pub fn setup_tables(&mut self, table_count: Option<usize>, table_ids: Option<Vec<i32>>) {
-        let tables_to_use: Vec<i32> = if let Some(ids) = table_ids {
-            ids
+        let tables_to_use: Vec<i32> = if let Some(table_ids) = table_ids {
+            table_ids
         } else {
             let count = table_count.unwrap_or(self.initial_table_count).clamp(1, 20);
             self.table_priority.iter().copied().take(count).collect()
@@ -246,9 +262,10 @@ impl Game {
         if self.is_name_duplicate(name) {
             return false;
         }
-        let id = self.next_player_id;
+        let player_id = self.next_player_id;
         self.next_player_id += 1;
-        self.players.push(Player::new(id, name, initial_lives));
+        self.players
+            .push(Player::new(player_id, name, initial_lives));
         true
     }
 
@@ -270,11 +287,32 @@ impl Game {
             self.game_name = game_name.to_string();
         }
 
-        if let Some(ids) = table_ids {
-            if !ids.is_empty() {
-                self.table_priority = ids.clone();
-                self.table_close_order = ids.iter().rev().copied().collect();
-                self.setup_tables(None, Some(ids));
+        // 允许在同一个 Game 实例上重新开赛：清空上一局残留的状态与统计。
+        self.tables_to_close.clear();
+        self.closing_tables.clear();
+        self.leftover_tables_queue.clear();
+        self.outside_waiting.clear();
+        self.eliminated.clear();
+        self.winner = None;
+        self.state_history.clear();
+        self.current_state_index = -1;
+        self.match_records.clear();
+        self.pending_table_closures.clear();
+        for player in &mut self.players {
+            player.current_lives = player.initial_lives;
+            player.position = "场外候补".to_string();
+            player.table_id = None;
+            player.wins = 0;
+            player.losses = 0;
+            player.streak = 0;
+            player.max_streak = 0;
+        }
+
+        if let Some(table_ids) = table_ids {
+            if !table_ids.is_empty() {
+                self.table_priority = table_ids.clone();
+                self.table_close_order = table_ids.iter().rev().copied().collect();
+                self.setup_tables(None, Some(table_ids));
             } else {
                 self.setup_tables(Some(self.initial_table_count), None);
             }
@@ -282,42 +320,41 @@ impl Game {
             self.setup_tables(Some(self.initial_table_count), None);
         }
 
-        // 随机分配选手到球台区和场外候补区
-        let mut rng = rand::thread_rng();
-        self.players.shuffle(&mut rng);
+        let mut random_generator = rand::thread_rng();
+        self.players.shuffle(&mut random_generator);
 
-        let player_ids: Vec<PlayerId> = self.players.iter().map(|p| p.id).collect();
+        let player_ids: Vec<PlayerId> = self.players.iter().map(|player| player.id).collect();
         let table_len = self.tables.len();
         let mut table_index = 0usize;
-        for (i, pid) in player_ids.into_iter().enumerate() {
-            if i < table_len * 3 {
+        for (index, player_id) in player_ids.into_iter().enumerate() {
+            if index < table_len * 3 {
                 let waiting_empty = self.tables[table_index].waiting.is_empty();
                 if waiting_empty && self.tables[table_index].host.is_none() {
-                    self.tables[table_index].host = Some(pid);
+                    self.tables[table_index].host = Some(player_id);
                     self.set_position(
-                        pid,
+                        player_id,
                         format!("{}号台擂主", self.tables[table_index].table_id),
                         Some(self.tables[table_index].table_id),
                     );
                 } else if waiting_empty && self.tables[table_index].challenger.is_none() {
-                    self.tables[table_index].challenger = Some(pid);
+                    self.tables[table_index].challenger = Some(player_id);
                     self.set_position(
-                        pid,
+                        player_id,
                         format!("{}号台挑战者", self.tables[table_index].table_id),
                         Some(self.tables[table_index].table_id),
                     );
                 } else {
-                    self.tables[table_index].waiting.push(pid);
+                    self.tables[table_index].waiting.push(player_id);
                     self.set_position(
-                        pid,
+                        player_id,
                         format!("{}号台候补", self.tables[table_index].table_id),
                         Some(self.tables[table_index].table_id),
                     );
                 }
                 table_index = (table_index + 1) % table_len;
             } else {
-                self.outside_waiting.push(pid);
-                self.set_position(pid, "场外候补".to_string(), None);
+                self.outside_waiting.push(player_id);
+                self.set_position(player_id, "场外候补".to_string(), None);
             }
         }
 
@@ -336,19 +373,19 @@ impl Game {
     }
 
     pub fn cleanup_closed_tables(&mut self) {
-        let stale: Vec<i32> = self
+        let stale_table_ids: Vec<i32> = self
             .tables_to_close
             .iter()
             .copied()
-            .filter(|tid| {
-                self.get_table_by_id(*tid)
-                    .map(|t| !t.active)
+            .filter(|table_id| {
+                self.get_table_by_id(*table_id)
+                    .map(|table| !table.active)
                     .unwrap_or(true)
             })
             .collect();
-        for tid in stale {
-            self.tables_to_close.remove(&tid);
-            self.closing_tables.remove(&tid);
+        for table_id in stale_table_ids {
+            self.tables_to_close.remove(&table_id);
+            self.closing_tables.remove(&table_id);
         }
     }
 
@@ -357,8 +394,8 @@ impl Game {
     }
 
     pub fn close_table_immediately(&mut self, table_id: i32) {
-        if let Some(ti) = self.table_index(table_id) {
-            self.tables[ti].active = false;
+        if let Some(table_slot) = self.table_index(table_id) {
+            self.tables[table_slot].active = false;
         }
     }
 
@@ -381,6 +418,7 @@ impl Game {
         self.closing_tables.insert(table_id);
         if can_immediately {
             self.close_table_immediately(table_id);
+            self.cleanup_closed_tables();
         }
         true
     }
@@ -389,18 +427,18 @@ impl Game {
         if !self.tables_to_close.contains(&table_id) {
             return;
         }
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
-        if !self.tables[ti].waiting.is_empty() {
-            if self.tables[ti].challenger.is_none() {
-                let p = self.tables[ti].waiting.remove(0);
-                self.tables[ti].challenger = Some(p);
-                self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
-            } else if self.tables[ti].host.is_none() {
-                let p = self.tables[ti].waiting.remove(0);
-                self.tables[ti].host = Some(p);
-                self.set_position(p, format!("{table_id}号台擂主"), Some(table_id));
+        if !self.tables[table_slot].waiting.is_empty() {
+            if self.tables[table_slot].challenger.is_none() {
+                let player = self.tables[table_slot].waiting.remove(0);
+                self.tables[table_slot].challenger = Some(player);
+                self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
+            } else if self.tables[table_slot].host.is_none() {
+                let player = self.tables[table_slot].waiting.remove(0);
+                self.tables[table_slot].host = Some(player);
+                self.set_position(player, format!("{table_id}号台擂主"), Some(table_id));
             }
         }
         if self.can_finally_close_table(table_id) {
@@ -417,38 +455,38 @@ impl Game {
     }
 
     pub fn finalize_table_closing(&mut self, table_id: i32) {
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
 
-        let players_info = self.get_table_players_info(&self.tables[ti]);
+        let players_info = self.get_table_players_info(&self.tables[table_slot]);
         self.pending_table_closures.push((table_id, players_info));
 
-        let host = self.tables[ti].host.take();
-        let challenger = self.tables[ti].challenger.take();
-        let waiting: Vec<PlayerId> = std::mem::take(&mut self.tables[ti].waiting);
-        self.tables[ti].active = false;
+        let host = self.tables[table_slot].host.take();
+        let challenger = self.tables[table_slot].challenger.take();
+        let waiting: Vec<PlayerId> = std::mem::take(&mut self.tables[table_slot].waiting);
+        self.tables[table_slot].active = false;
 
-        let mut all: Vec<PlayerId> = Vec::new();
-        if let Some(h) = host {
-            all.push(h);
+        let mut players_to_move: Vec<PlayerId> = Vec::new();
+        if let Some(host_player) = host {
+            players_to_move.push(host_player);
         }
-        if let Some(c) = challenger {
-            all.push(c);
+        if let Some(challenger_player) = challenger {
+            players_to_move.push(challenger_player);
         }
-        all.extend(waiting);
+        players_to_move.extend(waiting);
 
-        for pid in all {
+        for player_id in players_to_move {
             let alive = self
-                .player(pid)
-                .map(|p| p.current_lives > 0)
+                .player(player_id)
+                .map(|player| player.current_lives > 0)
                 .unwrap_or(false);
             if alive {
-                self.outside_waiting.push(pid);
-                self.set_position(pid, "场外候补".to_string(), None);
+                self.outside_waiting.push(player_id);
+                self.set_position(player_id, "场外候补".to_string(), None);
             } else {
-                self.eliminated.push(pid);
-                self.set_position(pid, "已淘汰".to_string(), None);
+                self.eliminated.push(player_id);
+                self.set_position(player_id, "已淘汰".to_string(), None);
             }
         }
 
@@ -461,15 +499,15 @@ impl Game {
     // ------------------------------------------------------------------
 
     fn record_match(&mut self, table_id: i32, winner: PlayerId, loser: PlayerId) {
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
-        let winner_role = if self.tables[ti].host == Some(winner) {
+        let winner_role = if self.tables[table_slot].host == Some(winner) {
             "擂主"
         } else {
             "挑战者"
         };
-        let loser_role = if self.tables[ti].host == Some(loser) {
+        let loser_role = if self.tables[table_slot].host == Some(loser) {
             "擂主"
         } else {
             "挑战者"
@@ -477,11 +515,11 @@ impl Game {
 
         let winner_name = self
             .player(winner)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
         let loser_name = self
             .player(loser)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
 
         let end_time: NaiveDateTime = Local::now().naive_local();
@@ -505,61 +543,71 @@ impl Game {
         });
 
         // 场外候补区第一个成为球台候补（撤台中的球台不补）
-        let marked =
+        let is_marked =
             self.tables_to_close.contains(&table_id) || self.closing_tables.contains(&table_id);
-        let active = self.tables[ti].active;
-        if !marked && active && !self.outside_waiting.is_empty() {
-            let new_waiting = self.outside_waiting.remove(0);
-            self.tables[ti].waiting.push(new_waiting);
-            self.set_position(new_waiting, format!("{table_id}号台候补"), Some(table_id));
+        let is_active = self.tables[table_slot].active;
+        if !is_marked && is_active && !self.outside_waiting.is_empty() {
+            let new_waiting_player = self.outside_waiting.remove(0);
+            self.tables[table_slot].waiting.push(new_waiting_player);
+            self.set_position(
+                new_waiting_player,
+                format!("{table_id}号台候补"),
+                Some(table_id),
+            );
         }
     }
 
     /// 判负离场：败者 HP-1，按原版顺序完成统计、轮转、补位与撤台处理。
-    pub fn eliminate_player(&mut self, player: PlayerId, table_id: i32) -> bool {
-        if self.player_index(player).is_none() {
+    pub fn eliminate_player(&mut self, loser: PlayerId, table_id: i32) -> bool {
+        if self.player_index(loser).is_none() {
             return false;
         }
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return false;
         };
 
-        let was_host = self.tables[ti].host == Some(player);
-        let was_challenger = self.tables[ti].challenger == Some(player);
+        let was_host = self.tables[table_slot].host == Some(loser);
+        let was_challenger = self.tables[table_slot].challenger == Some(loser);
+        if !was_host && !was_challenger {
+            return false;
+        }
+        if self
+            .player(loser)
+            .is_none_or(|player| player.is_eliminated())
+        {
+            return false;
+        }
 
         let winner = if was_challenger {
-            self.tables[ti].host
+            self.tables[table_slot].host
         } else if was_host {
-            self.tables[ti].challenger
+            self.tables[table_slot].challenger
         } else {
             None
         };
 
-        if let Some(w) = winner {
-            if let Some(p) = self.player_mut(w) {
-                p.win_match();
+        if let Some(winner) = winner {
+            if let Some(winner_player) = self.player_mut(winner) {
+                winner_player.win_match();
             }
-            self.record_match(table_id, w, player);
+            self.record_match(table_id, winner, loser);
         }
-        if let Some(p) = self.player_mut(player) {
-            p.lose_match();
-        }
-
-        if let Some(p) = self.player_mut(player) {
-            p.current_lives -= 1;
-            if p.current_lives <= 0 {
-                p.current_lives = 0;
+        if let Some(loser_player) = self.player_mut(loser) {
+            loser_player.lose_match();
+            loser_player.current_lives -= 1;
+            if loser_player.current_lives <= 0 {
+                loser_player.current_lives = 0;
             }
         }
 
-        let dead = self
-            .player(player)
-            .map(|p| p.current_lives <= 0)
+        let is_eliminated = self
+            .player(loser)
+            .map(|player| player.current_lives <= 0)
             .unwrap_or(false);
-        if dead {
-            self.move_to_eliminated(player, table_id);
+        if is_eliminated {
+            self.move_to_eliminated(loser, table_id);
         } else {
-            self.move_to_waiting(player, table_id);
+            self.move_to_waiting(loser, table_id);
         }
 
         self.check_table_reduction();
@@ -571,10 +619,10 @@ impl Game {
         }
 
         // 特殊情况：没有挑战者且没有候补，标记为需要关闭
-        if let Some(t) = self.get_table_by_id(table_id)
-            && t.challenger.is_none()
-            && t.waiting.is_empty()
-            && t.host.is_some()
+        if let Some(table) = self.get_table_by_id(table_id)
+            && table.challenger.is_none()
+            && table.waiting.is_empty()
+            && table.host.is_some()
             && !self.tables_to_close.contains(&table_id)
         {
             self.tables_to_close.insert(table_id);
@@ -588,11 +636,11 @@ impl Game {
         self.fill_leftover_tables();
 
         if self.tables_to_close.contains(&table_id) {
-            let (ch_none, host_some) = self
+            let (challenger_missing, host_present) = self
                 .get_table_by_id(table_id)
-                .map(|t| (t.challenger.is_none(), t.host.is_some()))
+                .map(|table| (table.challenger.is_none(), table.host.is_some()))
                 .unwrap_or((false, false));
-            if ch_none && host_some {
+            if challenger_missing && host_present {
                 self.finalize_table_closing(table_id);
             }
         }
@@ -600,17 +648,17 @@ impl Game {
         if self.tables_to_close.contains(&table_id)
             && self
                 .get_table_by_id(table_id)
-                .map(|t| t.challenger.is_none())
+                .map(|table| table.challenger.is_none())
                 .unwrap_or(false)
         {
             self.finalize_table_closing(table_id);
         }
 
-        let name = self
-            .player(player)
-            .map(|p| p.name.clone())
+        let loser_name = self
+            .player(loser)
+            .map(|player| player.name.clone())
             .unwrap_or_default();
-        let description = format!("{table_id}号台: {name} 判负离场");
+        let description = format!("{table_id}号台: {loser_name} 判负离场");
         if self.game_state == GameState::Running {
             self.check_finished();
             self.save_state_after_action(&description);
@@ -619,51 +667,54 @@ impl Game {
     }
 
     pub fn adjust_table_positions_after_host_elimination(&mut self, table_id: i32) {
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
 
-        if let Some(ch) = self.tables[ti].challenger.take() {
-            self.tables[ti].host = Some(ch);
-            self.set_position(ch, format!("{table_id}号台擂主"), Some(table_id));
+        if let Some(challenger) = self.tables[table_slot].challenger.take() {
+            self.tables[table_slot].host = Some(challenger);
+            self.set_position(challenger, format!("{table_id}号台擂主"), Some(table_id));
         } else {
-            self.tables[ti].host = None;
+            self.tables[table_slot].host = None;
         }
 
-        if !self.tables[ti].waiting.is_empty() {
-            let p = self.tables[ti].waiting.remove(0);
-            self.tables[ti].challenger = Some(p);
-            self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+        if !self.tables[table_slot].waiting.is_empty() {
+            let player = self.tables[table_slot].waiting.remove(0);
+            self.tables[table_slot].challenger = Some(player);
+            self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
         }
 
-        let can_fill = self.tables[ti].active
+        let can_fill = self.tables[table_slot].active
             && !self.tables_to_close.contains(&table_id)
             && !self.closing_tables.contains(&table_id);
-        if can_fill && self.tables[ti].challenger.is_none() && !self.outside_waiting.is_empty() {
-            let p = self.outside_waiting.remove(0);
-            self.tables[ti].challenger = Some(p);
-            self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+        if can_fill
+            && self.tables[table_slot].challenger.is_none()
+            && !self.outside_waiting.is_empty()
+        {
+            let player = self.outside_waiting.remove(0);
+            self.tables[table_slot].challenger = Some(player);
+            self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
         }
     }
 
     pub fn adjust_table_positions_after_challenger_elimination(&mut self, table_id: i32) {
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
-        if !self.tables[ti].waiting.is_empty() {
-            let p = self.tables[ti].waiting.remove(0);
-            self.tables[ti].challenger = Some(p);
-            self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+        if !self.tables[table_slot].waiting.is_empty() {
+            let player = self.tables[table_slot].waiting.remove(0);
+            self.tables[table_slot].challenger = Some(player);
+            self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
         } else {
-            let can_fill = self.tables[ti].active
+            let can_fill = self.tables[table_slot].active
                 && !self.tables_to_close.contains(&table_id)
                 && !self.closing_tables.contains(&table_id);
             if can_fill && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].challenger = Some(p);
-                self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].challenger = Some(player);
+                self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
             } else {
-                self.tables[ti].challenger = None;
+                self.tables[table_slot].challenger = None;
             }
         }
     }
@@ -681,16 +732,21 @@ impl Game {
     }
 
     pub fn remove_player_from_current_position(&mut self, player: PlayerId, table_id: i32) {
-        if let Some(ti) = self.table_index(table_id) {
-            if self.tables[ti].host == Some(player) {
-                self.tables[ti].host = None;
-            } else if self.tables[ti].challenger == Some(player) {
-                self.tables[ti].challenger = None;
-            } else if let Some(pos) = self.tables[ti].waiting.iter().position(|p| *p == player) {
-                self.tables[ti].waiting.remove(pos);
+        if let Some(table_slot) = self.table_index(table_id) {
+            if self.tables[table_slot].host == Some(player) {
+                self.tables[table_slot].host = None;
+            } else if self.tables[table_slot].challenger == Some(player) {
+                self.tables[table_slot].challenger = None;
+            } else if let Some(waiting_index) = self.tables[table_slot]
+                .waiting
+                .iter()
+                .position(|player_id| *player_id == player)
+            {
+                self.tables[table_slot].waiting.remove(waiting_index);
             }
         }
-        self.outside_waiting.retain(|p| *p != player);
+        self.outside_waiting
+            .retain(|player_id| *player_id != player);
     }
 
     // ------------------------------------------------------------------
@@ -699,128 +755,151 @@ impl Game {
 
     /// 选手弃赛：HP 直接扣为 0，按所在位置（赛中/球台候补/场外候补）处理。
     pub fn player_quit(&mut self, player: PlayerId) -> bool {
-        let Some(pi) = self.player_index(player) else {
+        let Some(player_index) = self.player_index(player) else {
             return false;
         };
-        if self.players[pi].is_eliminated() {
+        if self.players[player_index].is_eliminated() {
             return false;
         }
 
-        let table_id = self.players[pi].table_id;
-        let mut was_host = false;
-        let mut was_challenger = false;
-        let mut was_table_waiting = false;
-
-        for t in &self.tables {
-            if t.host == Some(player) {
-                was_host = true;
-                break;
-            } else if t.challenger == Some(player) {
-                was_challenger = true;
-                break;
-            } else if t.waiting.contains(&player) {
-                was_table_waiting = true;
-                break;
-            }
+        #[derive(Clone, Copy)]
+        enum PlayerPlacement {
+            Host(i32),
+            Challenger(i32),
+            TableWaiting(i32),
+            OutsideWaiting,
         }
-        let was_outside_waiting = self.outside_waiting.contains(&player);
 
-        let old_hp = self.players[pi].current_lives;
-        self.players[pi].current_lives = 0;
-        self.players[pi].lose_match();
-
-        if was_host || was_challenger {
-            let tid = match table_id {
-                Some(tid) => tid,
-                None => return false,
-            };
-            let Some(ti) = self.table_index(tid) else {
-                return false;
-            };
-            let winner = if was_challenger {
-                self.tables[ti].host
-            } else {
-                self.tables[ti].challenger
-            };
-
-            if let Some(w) = winner {
-                if let Some(p) = self.player_mut(w) {
-                    p.win_match();
+        let placement = self
+            .tables
+            .iter()
+            .find_map(|table| {
+                if table.host == Some(player) {
+                    Some(PlayerPlacement::Host(table.table_id))
+                } else if table.challenger == Some(player) {
+                    Some(PlayerPlacement::Challenger(table.table_id))
+                } else if table.waiting.contains(&player) {
+                    Some(PlayerPlacement::TableWaiting(table.table_id))
+                } else {
+                    None
                 }
-                self.record_match(tid, w, player);
+            })
+            .or_else(|| {
+                self.outside_waiting
+                    .contains(&player)
+                    .then_some(PlayerPlacement::OutsideWaiting)
+            });
+        let Some(placement) = placement else {
+            // 选手不在任何合法位置，直接拒绝，不清空 HP/战绩。
+            return false;
+        };
+        if let PlayerPlacement::Host(table_id)
+        | PlayerPlacement::Challenger(table_id)
+        | PlayerPlacement::TableWaiting(table_id) = placement
+            && self.table_index(table_id).is_none()
+        {
+            return false;
+        }
+
+        let old_hp = self.players[player_index].current_lives;
+        self.players[player_index].current_lives = 0;
+        self.players[player_index].lose_match();
+
+        match placement {
+            PlayerPlacement::Host(table_id) | PlayerPlacement::Challenger(table_id) => {
+                let was_challenger = matches!(placement, PlayerPlacement::Challenger(_));
+                let Some(table_slot) = self.table_index(table_id) else {
+                    return false;
+                };
+                let winner = if was_challenger {
+                    self.tables[table_slot].host
+                } else {
+                    self.tables[table_slot].challenger
+                };
+
+                if let Some(winner) = winner {
+                    if let Some(winner_player) = self.player_mut(winner) {
+                        winner_player.win_match();
+                    }
+                    self.record_match(table_id, winner, player);
+                }
+
+                self.move_to_eliminated(player, table_id);
+
+                if was_challenger {
+                    self.adjust_table_positions_after_challenger_elimination(table_id);
+                } else {
+                    self.adjust_table_positions_after_host_elimination(table_id);
+                }
+
+                self.check_table_reduction();
+
+                if let Some(table) = self.get_table_by_id(table_id)
+                    && table.challenger.is_none()
+                    && table.waiting.is_empty()
+                    && table.host.is_some()
+                    && !self.tables_to_close.contains(&table_id)
+                {
+                    self.tables_to_close.insert(table_id);
+                    self.closing_tables.insert(table_id);
+                }
+
+                if self.tables_to_close.contains(&table_id) {
+                    self.process_closing_table_after_elimination(table_id);
+                }
+
+                self.fill_leftover_tables();
+
+                if self.tables_to_close.contains(&table_id) {
+                    let no_challenger = self
+                        .get_table_by_id(table_id)
+                        .map(|table| table.challenger.is_none())
+                        .unwrap_or(false);
+                    if no_challenger {
+                        self.finalize_table_closing(table_id);
+                    }
+                }
             }
+            PlayerPlacement::TableWaiting(table_id) => {
+                self.remove_player_from_current_position(player, table_id);
+                self.eliminated.push(player);
+                self.set_position(player, "已淘汰".to_string(), None);
 
-            self.move_to_eliminated(player, tid);
-
-            if was_challenger {
-                self.adjust_table_positions_after_challenger_elimination(tid);
-            } else {
-                self.adjust_table_positions_after_host_elimination(tid);
-            }
-
-            self.check_table_reduction();
-
-            if let Some(t) = self.get_table_by_id(tid)
-                && t.challenger.is_none()
-                && t.waiting.is_empty()
-                && t.host.is_some()
-                && !self.tables_to_close.contains(&tid)
-            {
-                self.tables_to_close.insert(tid);
-                self.closing_tables.insert(tid);
-            }
-
-            if self.tables_to_close.contains(&tid) {
-                self.process_closing_table_after_elimination(tid);
-            }
-
-            self.fill_leftover_tables();
-
-            if self.tables_to_close.contains(&tid) {
-                let ch_none = self
-                    .get_table_by_id(tid)
-                    .map(|t| t.challenger.is_none())
+                let can_fill = self
+                    .get_table_by_id(table_id)
+                    .map(|table| {
+                        table.active
+                            && !self.tables_to_close.contains(&table_id)
+                            && !self.closing_tables.contains(&table_id)
+                    })
                     .unwrap_or(false);
-                if ch_none {
-                    self.finalize_table_closing(tid);
+                if !self.outside_waiting.is_empty() && can_fill {
+                    let new_waiting_player = self.outside_waiting.remove(0);
+                    if let Some(table_slot) = self.table_index(table_id) {
+                        self.tables[table_slot].waiting.push(new_waiting_player);
+                    }
+                    self.set_position(
+                        new_waiting_player,
+                        format!("{table_id}号台候补"),
+                        Some(table_id),
+                    );
                 }
+
+                self.check_table_reduction();
+                self.fill_leftover_tables();
             }
-        } else if was_table_waiting {
-            let Some(tid) = table_id else {
-                return false;
-            };
-            self.remove_player_from_current_position(player, tid);
-            self.eliminated.push(player);
-            self.set_position(player, "已淘汰".to_string(), None);
+            PlayerPlacement::OutsideWaiting => {
+                self.outside_waiting
+                    .retain(|player_id| *player_id != player);
+                self.eliminated.push(player);
+                self.set_position(player, "已淘汰".to_string(), None);
 
-            let can_fill = self
-                .get_table_by_id(tid)
-                .map(|t| {
-                    t.active
-                        && !self.tables_to_close.contains(&tid)
-                        && !self.closing_tables.contains(&tid)
-                })
-                .unwrap_or(false);
-            if !self.outside_waiting.is_empty() && can_fill {
-                let new_waiting = self.outside_waiting.remove(0);
-                if let Some(ti) = self.table_index(tid) {
-                    self.tables[ti].waiting.push(new_waiting);
-                }
-                self.set_position(new_waiting, format!("{tid}号台候补"), Some(tid));
+                self.check_table_reduction();
+                self.fill_leftover_tables();
             }
-
-            self.check_table_reduction();
-            self.fill_leftover_tables();
-        } else if was_outside_waiting {
-            self.outside_waiting.retain(|p| *p != player);
-            self.eliminated.push(player);
-            self.set_position(player, "已淘汰".to_string(), None);
-
-            self.check_table_reduction();
-            self.fill_leftover_tables();
         }
 
-        let name = self.players[pi].name.clone();
+        let name = self.players[player_index].name.clone();
         let description = format!("弃赛: {name} HP {old_hp}→0");
         if self.game_state == GameState::Running {
             self.check_finished();
@@ -834,34 +913,34 @@ impl Game {
         if self.is_name_duplicate(name) {
             return Err(format!("选手名称\"{name}\"已存在"));
         }
-        let id = self.next_player_id;
+        let player_id = self.next_player_id;
         self.next_player_id += 1;
-        let mut p = Player::new(id, name, hp);
-        p.position = "场外候补".to_string();
-        self.players.push(p);
-        self.outside_waiting.push(id);
+        let mut new_player = Player::new(player_id, name, hp);
+        new_player.position = "场外候补".to_string();
+        self.players.push(new_player);
+        self.outside_waiting.push(player_id);
         self.save_state(&format!("挑战者加入: {name}(HP:{hp})"));
-        Ok(id)
+        Ok(player_id)
     }
 
     /// 逆天改命：修改未淘汰选手的当前 HP。
     pub fn destiny_change(&mut self, player: PlayerId, new_hp: i32) -> Result<(), String> {
-        let Some(p) = self.player(player) else {
+        let Some(existing) = self.player(player) else {
             return Err("未找到该选手！".to_string());
         };
-        if p.is_eliminated() {
+        if existing.is_eliminated() {
             return Err("该选手已被淘汰，无法逆天改命！".to_string());
         }
-        if new_hp < 1 || new_hp > p.initial_lives {
-            return Err(format!("生命值必须在 1-{} 之间！", p.initial_lives));
+        if new_hp < 1 || new_hp > existing.initial_lives {
+            return Err(format!("生命值必须在 1-{} 之间！", existing.initial_lives));
         }
-        if new_hp == p.current_lives {
+        if new_hp == existing.current_lives {
             return Err("生命值没有变化！".to_string());
         }
-        let old_hp = p.current_lives;
-        let name = p.name.clone();
-        if let Some(p) = self.player_mut(player) {
-            p.current_lives = new_hp;
+        let old_hp = existing.current_lives;
+        let name = existing.name.clone();
+        if let Some(target) = self.player_mut(player) {
+            target.current_lives = new_hp;
         }
         self.save_state(&format!("逆天改命: {name} HP {old_hp}→{new_hp}"));
         Ok(())
@@ -875,11 +954,11 @@ impl Game {
     pub fn fill_leftover_tables(&mut self) {
         while !self.leftover_tables_queue.is_empty() && !self.outside_waiting.is_empty() {
             let table_id = self.leftover_tables_queue[0];
-            let Some(ti) = self.table_index(table_id) else {
+            let Some(table_slot) = self.table_index(table_id) else {
                 self.leftover_tables_queue.remove(0);
                 continue;
             };
-            if !self.tables[ti].active {
+            if !self.tables[table_slot].active {
                 self.leftover_tables_queue.remove(0);
                 continue;
             }
@@ -888,9 +967,9 @@ impl Game {
                 continue;
             }
 
-            let host_needed = self.tables[ti].host.is_none();
-            let challenger_needed = self.tables[ti].challenger.is_none();
-            let waiting_needed = self.tables[ti].waiting.is_empty();
+            let host_needed = self.tables[table_slot].host.is_none();
+            let challenger_needed = self.tables[table_slot].challenger.is_none();
+            let waiting_needed = self.tables[table_slot].waiting.is_empty();
             if !host_needed && !challenger_needed && !waiting_needed {
                 self.leftover_tables_queue.remove(0);
                 continue;
@@ -898,28 +977,28 @@ impl Game {
 
             let mut assigned = false;
             if host_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].host = Some(p);
-                self.set_position(p, format!("{table_id}号台擂主"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].host = Some(player);
+                self.set_position(player, format!("{table_id}号台擂主"), Some(table_id));
                 assigned = true;
             }
             if challenger_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].challenger = Some(p);
-                self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].challenger = Some(player);
+                self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
                 assigned = true;
             }
             if waiting_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].waiting.push(p);
-                self.set_position(p, format!("{table_id}号台候补"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].waiting.push(player);
+                self.set_position(player, format!("{table_id}号台候补"), Some(table_id));
                 assigned = true;
             }
 
-            let full = self.tables[ti].host.is_some()
-                && self.tables[ti].challenger.is_some()
-                && !self.tables[ti].waiting.is_empty();
-            if !assigned || full {
+            let is_full = self.tables[table_slot].host.is_some()
+                && self.tables[table_slot].challenger.is_some()
+                && !self.tables[table_slot].waiting.is_empty();
+            if !assigned || is_full {
                 self.leftover_tables_queue.remove(0);
             }
         }
@@ -928,40 +1007,40 @@ impl Game {
             return;
         }
 
-        let table_ids: Vec<i32> = self.tables.iter().map(|t| t.table_id).collect();
+        let table_ids: Vec<i32> = self.tables.iter().map(|table| table.table_id).collect();
         for table_id in table_ids {
             if self.outside_waiting.is_empty() {
                 break;
             }
-            let Some(ti) = self.table_index(table_id) else {
+            let Some(table_slot) = self.table_index(table_id) else {
                 continue;
             };
-            if !self.tables[ti].active {
+            if !self.tables[table_slot].active {
                 continue;
             }
             if self.tables_to_close.contains(&table_id) || self.closing_tables.contains(&table_id) {
                 continue;
             }
-            let host_needed = self.tables[ti].host.is_none();
-            let challenger_needed = self.tables[ti].challenger.is_none();
-            let waiting_needed = self.tables[ti].waiting.is_empty();
+            let host_needed = self.tables[table_slot].host.is_none();
+            let challenger_needed = self.tables[table_slot].challenger.is_none();
+            let waiting_needed = self.tables[table_slot].waiting.is_empty();
             if !host_needed && !challenger_needed && !waiting_needed {
                 continue;
             }
             if host_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].host = Some(p);
-                self.set_position(p, format!("{table_id}号台擂主"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].host = Some(player);
+                self.set_position(player, format!("{table_id}号台擂主"), Some(table_id));
             }
             if challenger_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].challenger = Some(p);
-                self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].challenger = Some(player);
+                self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
             }
             if waiting_needed && !self.outside_waiting.is_empty() {
-                let p = self.outside_waiting.remove(0);
-                self.tables[ti].waiting.push(p);
-                self.set_position(p, format!("{table_id}号台候补"), Some(table_id));
+                let player = self.outside_waiting.remove(0);
+                self.tables[table_slot].waiting.push(player);
+                self.set_position(player, format!("{table_id}号台候补"), Some(table_id));
             }
         }
     }
@@ -969,12 +1048,12 @@ impl Game {
     /// 原版自动模拟一场比赛（当前界面不调用，保留以完整移植模型）。
     #[allow(dead_code)]
     pub fn play_match(&mut self, table_id: i32) -> Option<(PlayerId, PlayerId)> {
-        let ti = self.table_index(table_id)?;
-        if !self.tables[ti].has_match() {
+        let table_slot = self.table_index(table_id)?;
+        if !self.tables[table_slot].has_match() {
             return None;
         }
-        let host = self.tables[ti].host?;
-        let challenger = self.tables[ti].challenger?;
+        let host = self.tables[table_slot].host?;
+        let challenger = self.tables[table_slot].challenger?;
         let winner = if rand::random::<bool>() {
             host
         } else {
@@ -982,35 +1061,37 @@ impl Game {
         };
         let loser = if winner == host { challenger } else { host };
 
-        if let Some(p) = self.player_mut(winner) {
-            p.win_match();
+        if let Some(winner_player) = self.player_mut(winner) {
+            winner_player.win_match();
         }
-        if let Some(p) = self.player_mut(loser) {
-            p.lose_match();
-            p.lose_life();
+        if let Some(loser_player) = self.player_mut(loser) {
+            loser_player.lose_match();
+            loser_player.lose_life();
         }
 
         self.rotate_positions(table_id, winner, loser);
 
-        let wname = self
+        let winner_name = self
             .player(winner)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
-        let lname = self
+        let loser_name = self
             .player(loser)
-            .map(|p| p.name.clone())
+            .map(|player| player.name.clone())
             .unwrap_or_default();
-        self.save_state(&format!("{table_id}号台比赛: {wname} 胜 {lname}"));
+        self.save_state(&format!(
+            "{table_id}号台比赛: {winner_name} 胜 {loser_name}"
+        ));
         Some((winner, loser))
     }
 
     #[allow(dead_code)]
     fn rotate_positions(&mut self, table_id: i32, winner: PlayerId, loser: PlayerId) {
-        let loser_dead = self
+        let is_loser_eliminated = self
             .player(loser)
-            .map(|p| p.is_eliminated())
+            .map(|player| player.is_eliminated())
             .unwrap_or(false);
-        if loser_dead {
+        if is_loser_eliminated {
             self.eliminated.push(loser);
             self.set_position(loser, "已淘汰".to_string(), None);
         } else {
@@ -1018,18 +1099,18 @@ impl Game {
             self.set_position(loser, "场外候补".to_string(), None);
         }
 
-        let Some(ti) = self.table_index(table_id) else {
+        let Some(table_slot) = self.table_index(table_id) else {
             return;
         };
-        self.tables[ti].host = Some(winner);
+        self.tables[table_slot].host = Some(winner);
         self.set_position(winner, format!("{table_id}号台擂主"), Some(table_id));
 
-        if !self.tables[ti].waiting.is_empty() {
-            let p = self.tables[ti].waiting.remove(0);
-            self.tables[ti].challenger = Some(p);
-            self.set_position(p, format!("{table_id}号台挑战者"), Some(table_id));
+        if !self.tables[table_slot].waiting.is_empty() {
+            let player = self.tables[table_slot].waiting.remove(0);
+            self.tables[table_slot].challenger = Some(player);
+            self.set_position(player, format!("{table_id}号台挑战者"), Some(table_id));
         } else {
-            self.tables[ti].challenger = None;
+            self.tables[table_slot].challenger = None;
         }
 
         if !self.leftover_tables_queue.contains(&table_id)
@@ -1038,24 +1119,25 @@ impl Game {
             self.leftover_tables_queue.push(table_id);
         }
 
-        if self.tables_to_close.contains(&table_id) && self.tables[ti].waiting.is_empty() {
-            let winner_dead = self
+        if self.tables_to_close.contains(&table_id) && self.tables[table_slot].waiting.is_empty() {
+            let is_winner_eliminated = self
                 .player(winner)
-                .map(|p| p.is_eliminated())
+                .map(|player| player.is_eliminated())
                 .unwrap_or(false);
-            if winner_dead {
+            if is_winner_eliminated {
                 self.eliminated.push(winner);
                 self.set_position(winner, "已淘汰".to_string(), None);
             } else {
                 self.outside_waiting.push(winner);
                 self.set_position(winner, "场外候补".to_string(), None);
             }
-            self.tables[ti].host = None;
-            self.tables[ti].challenger = None;
-            self.tables[ti].active = false;
+            self.tables[table_slot].host = None;
+            self.tables[table_slot].challenger = None;
+            self.tables[table_slot].active = false;
             self.tables_to_close.remove(&table_id);
             self.closing_tables.remove(&table_id);
-            self.leftover_tables_queue.retain(|t| *t != table_id);
+            self.leftover_tables_queue
+                .retain(|queued_table_id| *queued_table_id != table_id);
         }
     }
 
@@ -1066,11 +1148,11 @@ impl Game {
             return;
         }
         self.check_table_reduction();
-        let table_ids: Vec<i32> = self.tables.iter().map(|t| t.table_id).collect();
+        let table_ids: Vec<i32> = self.tables.iter().map(|table| table.table_id).collect();
         for table_id in table_ids {
             if self
                 .get_table_by_id(table_id)
-                .map(|t| t.active && t.has_match())
+                .map(|table| table.active && table.has_match())
                 .unwrap_or(false)
             {
                 self.play_match(table_id);
@@ -1093,8 +1175,8 @@ impl Game {
             self.winner = if remaining == 1 {
                 self.players
                     .iter()
-                    .find(|p| !p.is_eliminated())
-                    .map(|p| p.id)
+                    .find(|player| !player.is_eliminated())
+                    .map(|player| player.id)
             } else {
                 None
             };
@@ -1106,32 +1188,32 @@ impl Game {
     // ------------------------------------------------------------------
 
     fn make_snapshot(&self, description: &str) -> GameSnapshot {
-        let mut players = IndexMap::new();
-        for p in &self.players {
-            players.insert(p.name.clone(), PlayerSnapshot::from_player(p));
+        let mut player_snapshots = IndexMap::new();
+        for player in &self.players {
+            player_snapshots.insert(player.name.clone(), PlayerSnapshot::from_player(player));
         }
 
-        let mut tables = BTreeMap::new();
-        for t in &self.tables {
-            tables.insert(
-                t.table_id,
+        let mut table_snapshots = BTreeMap::new();
+        for table in &self.tables {
+            table_snapshots.insert(
+                table.table_id,
                 TableSnapshot {
-                    table_id: t.table_id,
-                    host: t
+                    table_id: table.table_id,
+                    host: table
                         .host
-                        .and_then(|id| self.player(id))
-                        .map(|p| p.name.clone()),
-                    challenger: t
+                        .and_then(|player_id| self.player(player_id))
+                        .map(|player| player.name.clone()),
+                    challenger: table
                         .challenger
-                        .and_then(|id| self.player(id))
-                        .map(|p| p.name.clone()),
-                    waiting: t
+                        .and_then(|player_id| self.player(player_id))
+                        .map(|player| player.name.clone()),
+                    waiting: table
                         .waiting
                         .iter()
-                        .filter_map(|id| self.player(*id))
-                        .map(|p| p.name.clone())
+                        .filter_map(|player_id| self.player(*player_id))
+                        .map(|player| player.name.clone())
                         .collect(),
-                    active: t.active,
+                    active: table.active,
                 },
             );
         }
@@ -1139,27 +1221,35 @@ impl Game {
         GameSnapshot {
             description: description.to_string(),
             timestamp: (self.state_history.len() + 1) as u64,
-            players,
-            tables,
+            players: player_snapshots,
+            tables: table_snapshots,
             outside_waiting: self
                 .outside_waiting
                 .iter()
-                .filter_map(|id| self.player(*id))
-                .map(|p| p.name.clone())
+                .filter_map(|player_id| self.player(*player_id))
+                .map(|player| player.name.clone())
                 .collect(),
             eliminated: self
                 .eliminated
                 .iter()
-                .filter_map(|id| self.player(*id))
-                .map(|p| p.name.clone())
+                .filter_map(|player_id| self.player(*player_id))
+                .map(|player| player.name.clone())
                 .collect(),
             game_state: self.game_state.as_str().to_string(),
             winner: self
                 .winner
-                .and_then(|id| self.player(id))
-                .map(|p| p.name.clone()),
-            tables_to_close: self.tables_to_close.iter().map(|id| (*id, true)).collect(),
-            closing_tables: self.closing_tables.iter().map(|id| (*id, true)).collect(),
+                .and_then(|player_id| self.player(player_id))
+                .map(|player| player.name.clone()),
+            tables_to_close: self
+                .tables_to_close
+                .iter()
+                .map(|table_id| (*table_id, true))
+                .collect(),
+            closing_tables: self
+                .closing_tables
+                .iter()
+                .map(|table_id| (*table_id, true))
+                .collect(),
             leftover_tables_queue: self.leftover_tables_queue.clone(),
             match_records: self
                 .match_records
@@ -1191,10 +1281,10 @@ impl Game {
     fn push_state_snapshot(&mut self, description: &str) {
         let state = self.make_snapshot(description);
 
-        let current = self.current_state_index;
-        if current < self.state_history.len() as i64 - 1 {
-            let keep = (current + 1).max(0) as usize;
-            self.state_history.truncate(keep);
+        let current_index = self.current_state_index;
+        if current_index < self.state_history.len() as i64 - 1 {
+            let keep_count = (current_index + 1).max(0) as usize;
+            self.state_history.truncate(keep_count);
         }
 
         self.state_history.push(state);
@@ -1207,8 +1297,8 @@ impl Game {
                 .min(self.state_history.len() as i64 - 1);
         }
 
-        if let Err(err) = self.save_states_to_file() {
-            eprintln!("自动保存状态失败: {err}");
+        if let Err(error) = self.save_states_to_file() {
+            eprintln!("自动保存状态失败: {error}");
         }
     }
 
@@ -1218,30 +1308,33 @@ impl Game {
         }
         let state = self.state_history[state_index as usize].clone();
 
-        let mut name_to_id: HashMap<String, PlayerId> = HashMap::new();
+        let mut name_to_player_id: HashMap<String, PlayerId> = HashMap::new();
         let mut players: Vec<Player> = Vec::new();
-        for (i, snap) in state.players.values().enumerate() {
-            let id = (i + 1) as PlayerId;
-            name_to_id.insert(snap.name.clone(), id);
-            players.push(snap.clone().into_player(id));
+        for (index, player_snapshot) in state.players.values().enumerate() {
+            let player_id = (index + 1) as PlayerId;
+            name_to_player_id.insert(player_snapshot.name.clone(), player_id);
+            players.push(player_snapshot.clone().into_player(player_id));
         }
         self.next_player_id = players.len() as PlayerId + 1;
 
         let mut tables: Vec<Table> = Vec::new();
-        for ts in state.tables.values() {
-            let mut t = Table::new(ts.table_id);
-            t.active = ts.active;
-            t.host = ts.host.as_ref().and_then(|n| name_to_id.get(n).copied());
-            t.challenger = ts
+        for table_snapshot in state.tables.values() {
+            let mut table = Table::new(table_snapshot.table_id);
+            table.active = table_snapshot.active;
+            table.host = table_snapshot
+                .host
+                .as_ref()
+                .and_then(|name| name_to_player_id.get(name).copied());
+            table.challenger = table_snapshot
                 .challenger
                 .as_ref()
-                .and_then(|n| name_to_id.get(n).copied());
-            t.waiting = ts
+                .and_then(|name| name_to_player_id.get(name).copied());
+            table.waiting = table_snapshot
                 .waiting
                 .iter()
-                .filter_map(|n| name_to_id.get(n).copied())
+                .filter_map(|name| name_to_player_id.get(name).copied())
                 .collect();
-            tables.push(t);
+            tables.push(table);
         }
 
         self.players = players;
@@ -1249,31 +1342,32 @@ impl Game {
         self.outside_waiting = state
             .outside_waiting
             .iter()
-            .filter_map(|n| name_to_id.get(n).copied())
+            .filter_map(|name| name_to_player_id.get(name).copied())
             .collect();
         self.eliminated = state
             .eliminated
             .iter()
-            .filter_map(|n| name_to_id.get(n).copied())
+            .filter_map(|name| name_to_player_id.get(name).copied())
             .collect();
         self.game_state = GameState::from_str(&state.game_state);
         self.winner = state
             .winner
             .as_ref()
-            .and_then(|n| name_to_id.get(n).copied());
+            .and_then(|name| name_to_player_id.get(name).copied());
         self.tables_to_close = state.tables_to_close.keys().copied().collect();
         self.closing_tables = state.closing_tables.keys().copied().collect();
         self.leftover_tables_queue = state.leftover_tables_queue.clone();
         self.match_records = state
             .match_records
             .iter()
-            .filter_map(|r| r.clone().into_record())
+            .filter_map(|record| record.clone().into_record())
             .collect();
         self.initial_table_count = state.initial_table_count;
         self.game_name = state.game_name.clone();
         self.table_priority = state.table_priority.clone();
         self.table_close_order = state.table_close_order.clone();
         self.current_state_index = state_index;
+        self.pending_table_closures.clear();
 
         self.check_table_reduction();
         self.check_finished();
@@ -1282,8 +1376,8 @@ impl Game {
 
     pub fn delete_future_states(&mut self) {
         if self.current_state_index < self.state_history.len() as i64 - 1 {
-            let keep = (self.current_state_index + 1).max(0) as usize;
-            self.state_history.truncate(keep);
+            let keep_count = (self.current_state_index + 1).max(0) as usize;
+            self.state_history.truncate(keep_count);
         }
     }
 
@@ -1298,7 +1392,7 @@ impl Game {
     pub fn get_state_description(&self, state_index: i64) -> String {
         self.state_history
             .get(state_index as usize)
-            .map(|s| s.description.clone())
+            .map(|state| state.description.clone())
             .unwrap_or_default()
     }
 
@@ -1315,15 +1409,23 @@ impl Game {
         let Some(file) = GameStatesFile::load(&self.state_file) else {
             return false;
         };
-        self.state_history = file.state_history;
-        self.max_states = file.max_states;
-        let saved_index = file.current_state_index;
-        if saved_index >= 0 && saved_index < self.state_history.len() as i64 {
-            self.restore_state(saved_index)
-        } else if !self.state_history.is_empty() {
-            let last = self.state_history.len() as i64 - 1;
-            self.restore_state(last)
+        if file.state_history.is_empty() {
+            return false;
+        }
+        let last_index = file.state_history.len() as i64 - 1;
+        let saved_index = if file.current_state_index >= 0 && file.current_state_index <= last_index
+        {
+            file.current_state_index
         } else {
+            last_index
+        };
+        let previous_history = std::mem::replace(&mut self.state_history, file.state_history);
+        let previous_max_states = std::mem::replace(&mut self.max_states, file.max_states);
+        if self.restore_state(saved_index) {
+            true
+        } else {
+            self.state_history = previous_history;
+            self.max_states = previous_max_states;
             false
         }
     }

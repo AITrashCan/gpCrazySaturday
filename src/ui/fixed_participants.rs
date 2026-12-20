@@ -1,12 +1,16 @@
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, div, px, rgb};
+use gpui_kit::{AnyElement, ClickEvent, Context, FontWeight, div, px};
 
 use crate::app::{CrazySaturdayApp, HP_MAX, HP_MIN};
 use crate::theme;
-use crate::ui::{choice_button, empty_row, form_row, header_bar, hp_dots, section_header};
+use crate::ui::{
+    card, choice_button, empty_row, form_label, form_row, header_bar, hint_row, hp_preview,
+    hp_value, section_header,
+};
 
 impl CrazySaturdayApp {
     pub fn render_fixed_participants(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -18,22 +22,23 @@ impl CrazySaturdayApp {
             .flex()
             .items_center()
             .w_full()
-            .h(px(32.))
-            .px_2()
-            .gap_1()
-            .bg(rgb(0xdfe6e9))
+            .h(px(38.))
+            .flex_none()
+            .px_3()
+            .gap_2()
+            .bg(theme::LIST_HEADER_BG)
             .border_b_1()
-            .border_color(theme::BORDER)
+            .border_color(theme::BORDER_SOFT)
             .text_xs()
-            .font_weight(gpui_kit::FontWeight::BOLD)
+            .font_weight(FontWeight::BOLD)
             .text_color(theme::TEXT)
             .child(div().w(px(110.)).flex_none().child("姓名"))
             .child(div().w(px(120.)).flex_none().child("联系方式"))
             .child(div().w(px(160.)).flex_none().child("邮箱"))
-            .child(div().flex_1().child("家庭住址"))
+            .child(div().flex_1().min_w_0().child("家庭住址"))
             .child(
                 div()
-                    .w(px(100.))
+                    .w(px(180.))
                     .flex_none()
                     .flex()
                     .justify_center()
@@ -47,76 +52,83 @@ impl CrazySaturdayApp {
             for (index, participant) in participants.iter().enumerate() {
                 let name = participant.name.clone();
                 let selected = self.selected_fixed.as_deref() == Some(name.as_str());
-                let row = div()
-                    .id(format!("fixed-row-{index}"))
-                    .flex()
-                    .items_center()
-                    .w_full()
-                    .h(px(32.))
-                    .px_2()
-                    .gap_1()
-                    .border_b_1()
-                    .border_color(rgb(0xeeeeee))
-                    .when(selected, |d| d.bg(theme::ROW_SELECTED))
-                    .when(!selected && index % 2 == 1, |d| d.bg(theme::ROW_ALT))
-                    .when(!selected, |d| d.hover(|s| s.bg(theme::ROW_HOVER)))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        this.select_fixed_participant(&name, window, cx);
-                    }))
-                    .child(
-                        div()
-                            .w(px(110.))
-                            .flex_none()
-                            .text_xs()
-                            .child(participant.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(120.))
-                            .flex_none()
-                            .text_xs()
-                            .child(participant.contact.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(160.))
-                            .flex_none()
-                            .text_xs()
-                            .child(participant.email.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_xs()
-                            .child(participant.address.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(100.))
-                            .flex_none()
-                            .flex()
-                            .justify_center()
-                            .text_xs()
-                            .text_color(theme::ORANGE)
-                            .child(hp_dots(participant.initial_hp)),
-                    );
+                let row =
+                    div()
+                        .id(format!("fixed-row-{index}"))
+                        .flex()
+                        .items_center()
+                        .w_full()
+                        .h(px(38.))
+                        .flex_none()
+                        .px_3()
+                        .gap_2()
+                        .border_b_1()
+                        .border_color(theme::ROW_DIVIDER)
+                        .when(selected, |d| d.bg(theme::ROW_SELECTED))
+                        .when(!selected && index % 2 == 1, |d| d.bg(theme::ROW_ALT))
+                        .when(!selected, |d| d.hover(|s| s.bg(theme::ROW_HOVER)))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            this.select_fixed_participant(&name, window, cx);
+                        }))
+                        .child(
+                            div()
+                                .w(px(110.))
+                                .flex_none()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(if selected { theme::HEADER } else { theme::TEXT })
+                                .child(participant.name.clone()),
+                        )
+                        .child(
+                            div()
+                                .w(px(120.))
+                                .flex_none()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .child(participant.contact.clone()),
+                        )
+                        .child(
+                            div()
+                                .w(px(160.))
+                                .flex_none()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .child(participant.email.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(theme::TEXT_MUTED)
+                                .child(participant.address.clone()),
+                        )
+                        .child(div().w(px(180.)).flex_none().flex().justify_center().child(
+                            hp_value(
+                                participant.initial_hp,
+                                participant.initial_hp,
+                                px(10.),
+                                theme::HEART_EMPTY_LIGHT,
+                                theme::ORANGE_DARK,
+                                theme::RED,
+                            ),
+                        ));
                 rows.push(row.into_any_element());
             }
         }
 
-        let list_card = div()
+        let list_card = card()
             .flex_1()
             .min_w_0()
             .min_h_0()
-            .flex()
-            .flex_col()
-            .bg(theme::CARD)
-            .border_1()
-            .border_color(theme::BORDER)
-            .rounded(px(6.))
-            .overflow_hidden()
             .child(section_header(
                 format!("固定参赛选手列表（{}人）", participants.len()),
                 theme::ORANGE,
@@ -152,24 +164,18 @@ impl CrazySaturdayApp {
             "添加固定参赛选手"
         };
 
-        let form_card = div()
+        let form_card = card()
             .w(px(380.))
             .flex_none()
+            .self_start()
             .min_h_0()
-            .flex()
-            .flex_col()
-            .bg(theme::CARD)
-            .border_1()
-            .border_color(theme::BORDER)
-            .rounded(px(6.))
-            .overflow_hidden()
             .child(section_header(form_title, theme::BLUE))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap_2()
-                    .p_3()
+                    .gap_3()
+                    .p_4()
                     .child(form_row("姓名：", &self.fixed_name))
                     .child(form_row("联系方式：", &self.fixed_contact))
                     .child(form_row("邮箱：", &self.fixed_email))
@@ -180,28 +186,20 @@ impl CrazySaturdayApp {
                             .items_start()
                             .gap_2()
                             .w_full()
-                            .child(
-                                div()
-                                    .w(px(96.))
-                                    .flex_none()
-                                    .text_sm()
-                                    .pt_1()
-                                    .child("初始HP："),
-                            )
+                            .child(form_label("初始HP：").pt_1())
                             .child(
                                 div()
                                     .flex_1()
                                     .flex()
-                                    .flex_wrap()
-                                    .gap_1()
-                                    .children(hp_buttons),
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(div().flex().flex_wrap().gap_1().children(hp_buttons))
+                                    .child(hp_preview(self.fixed_hp)),
                             ),
                     )
-                    .child(
-                        div().text_xs().text_color(theme::TEXT_MUTED).child(
-                            "姓名和联系方式为必填项；姓名长度 1-20 个字符；每次变更立即保存。",
-                        ),
-                    )
+                    .child(hint_row(
+                        "姓名和联系方式为必填项；姓名长度 1-20 个字符；每次变更立即保存。",
+                    ))
                     .child(
                         div()
                             .flex()
@@ -210,6 +208,7 @@ impl CrazySaturdayApp {
                             .mt_1()
                             .child(
                                 Button::new("fixed-save")
+                                    .icon(IconName::Save)
                                     .label(if self.selected_fixed.is_some() {
                                         "保存修改"
                                     } else {
@@ -223,6 +222,7 @@ impl CrazySaturdayApp {
                             )
                             .child(
                                 Button::new("fixed-delete")
+                                    .icon(IconName::Trash)
                                     .label("删除")
                                     .danger()
                                     .small()
@@ -233,6 +233,7 @@ impl CrazySaturdayApp {
                             )
                             .child(
                                 Button::new("fixed-clear")
+                                    .icon(IconName::RotateCcw)
                                     .label("清空表单")
                                     .secondary()
                                     .small()
@@ -250,6 +251,7 @@ impl CrazySaturdayApp {
             .w_full()
             .child(
                 Button::new("fixed-back")
+                    .icon(IconName::ArrowLeft)
                     .label("返回选手设置")
                     .warning()
                     .small()
@@ -276,7 +278,7 @@ impl CrazySaturdayApp {
                     .w_full()
                     .flex()
                     .flex_col()
-                    .gap_2()
+                    .gap_3()
                     .px_4()
                     .py_3()
                     .child(toolbar)

@@ -21,20 +21,20 @@ impl MatchRecord {
 }
 
 /// Python `datetime.isoformat()` 兼容格式（无时区、微秒）。
-pub fn format_python_datetime(dt: &NaiveDateTime) -> String {
-    dt.format("%Y-%m-%dT%H:%M:%S%.6f").to_string()
+pub fn format_python_datetime(date_time: &NaiveDateTime) -> String {
+    date_time.format("%Y-%m-%dT%H:%M:%S%.6f").to_string()
 }
 
 /// 兼容原版无时区 ISO 字符串，同时容忍带时区/无微秒格式。
 pub fn parse_python_datetime(value: &str) -> Option<NaiveDateTime> {
-    if let Ok(dt) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Some(dt);
+    if let Ok(date_time) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f") {
+        return Some(date_time);
     }
-    if let Ok(dt) = NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S") {
-        return Some(dt);
+    if let Ok(date_time) = NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S") {
+        return Some(date_time);
     }
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(value) {
-        return Some(dt.naive_local());
+    if let Ok(date_time) = chrono::DateTime::parse_from_rfc3339(value) {
+        return Some(date_time.naive_local());
     }
     None
 }
@@ -54,14 +54,14 @@ pub struct MatchRecordSnapshot {
 }
 
 impl MatchRecordSnapshot {
-    pub fn from_record(r: &MatchRecord) -> Self {
+    pub fn from_record(record: &MatchRecord) -> Self {
         Self {
-            table_id: r.table_id,
-            player_name: r.player_name.clone(),
-            role: r.role.clone(),
-            result: r.result.clone(),
-            start_time: format_python_datetime(&r.start_time),
-            end_time: format_python_datetime(&r.end_time),
+            table_id: record.table_id,
+            player_name: record.player_name.clone(),
+            role: record.role.clone(),
+            result: record.result.clone(),
+            start_time: format_python_datetime(&record.start_time),
+            end_time: format_python_datetime(&record.end_time),
         }
     }
 

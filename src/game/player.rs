@@ -124,17 +124,17 @@ pub struct PlayerSnapshot {
 }
 
 impl PlayerSnapshot {
-    pub fn from_player(p: &Player) -> Self {
+    pub fn from_player(player: &Player) -> Self {
         Self {
-            name: p.name.clone(),
-            initial_lives: p.initial_lives,
-            current_lives: p.current_lives,
-            position: p.position.clone(),
-            table_id: p.table_id,
-            wins: p.wins,
-            losses: p.losses,
-            streak: p.streak,
-            max_streak: p.max_streak,
+            name: player.name.clone(),
+            initial_lives: player.initial_lives,
+            current_lives: player.current_lives,
+            position: player.position.clone(),
+            table_id: player.table_id,
+            wins: player.wins,
+            losses: player.losses,
+            streak: player.streak,
+            max_streak: player.max_streak,
         }
     }
 
@@ -160,19 +160,20 @@ pub fn sorted_player_ids(
     field: StatsSortField,
     reverse: bool,
 ) -> Vec<PlayerId> {
-    let mut list: Vec<&Player> = players.iter().collect();
-    list.sort_by(|a, b| {
-        let ord = match field {
-            StatsSortField::MaxStreak => a.max_streak.cmp(&b.max_streak),
-            StatsSortField::Streak => a.streak.cmp(&b.streak),
-            StatsSortField::Wins => a.wins.cmp(&b.wins),
-            StatsSortField::Losses => a.losses.cmp(&b.losses),
-            StatsSortField::WinRate => a
-                .raw_win_rate()
-                .partial_cmp(&b.raw_win_rate())
-                .unwrap_or(std::cmp::Ordering::Equal),
+    let mut sorted_players: Vec<&Player> = players.iter().collect();
+    sorted_players.sort_by(|left, right| {
+        let ordering = match field {
+            StatsSortField::MaxStreak => left.max_streak.cmp(&right.max_streak),
+            StatsSortField::Streak => left.streak.cmp(&right.streak),
+            StatsSortField::Wins => left.wins.cmp(&right.wins),
+            StatsSortField::Losses => left.losses.cmp(&right.losses),
+            StatsSortField::WinRate => left.raw_win_rate().total_cmp(&right.raw_win_rate()),
         };
-        if reverse { ord.reverse() } else { ord }
+        if reverse {
+            ordering.reverse()
+        } else {
+            ordering
+        }
     });
-    list.into_iter().map(|p| p.id).collect()
+    sorted_players.into_iter().map(|player| player.id).collect()
 }

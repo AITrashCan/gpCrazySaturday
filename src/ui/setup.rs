@@ -1,24 +1,30 @@
+use gpui_kit::assets::IconName;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, Context, div, px, rgb};
+use gpui_kit::{AnyElement, ClickEvent, Context, FontWeight, div, px};
 
 use crate::app::{CrazySaturdayApp, HP_MAX, HP_MIN};
 use crate::theme;
-use crate::ui::{choice_button, empty_row, header_bar, hp_dots};
+use crate::ui::{
+    card, choice_button, empty_row, header_bar, hint_row, hp_preview, hp_value, icon, pill_badge,
+};
 
 impl CrazySaturdayApp {
     pub fn render_setup(&self, cx: &mut Context<Self>) -> AnyElement {
         let header = header_bar("疯狂星期六抢1大赛 - 选手设置");
 
-        let toolbar = div()
-            .flex()
-            .items_center()
-            .gap_2()
+        let toolbar = card()
+            .flex_row()
+            .flex_none()
             .w_full()
+            .px_4()
+            .py_3()
+            .items_center()
+            .gap_3()
             .child(
                 Checkbox::new("test-mode")
                     .checked(self.test_mode)
@@ -28,15 +34,17 @@ impl CrazySaturdayApp {
                     })),
             )
             .child(
-                div()
-                    .text_sm()
-                    .font_weight(gpui_kit::FontWeight::BOLD)
-                    .ml_2()
-                    .child(format!("选手列表（{}人）", self.game.players.len())),
+                pill_badge(
+                    format!("选手列表（{}人）", self.game.players.len()),
+                    theme::PANEL_BG,
+                    theme::HEADER,
+                )
+                .child(icon(IconName::Users, px(13.), theme::BLUE)),
             )
             .child(div().flex_1())
             .child(
                 Button::new("open-fixed")
+                    .icon(IconName::Star)
                     .label("固定参赛选手")
                     .warning()
                     .small()
@@ -46,6 +54,7 @@ impl CrazySaturdayApp {
             )
             .child(
                 Button::new("load-history")
+                    .icon(IconName::Clock)
                     .label("加载历史状态")
                     .info()
                     .small()
@@ -55,19 +64,28 @@ impl CrazySaturdayApp {
             )
             .child(if self.game.players.len() >= 2 {
                 Button::new("open-start")
+                    .icon(IconName::RotateCcw)
                     .label("重新开始比赛")
                     .success()
                     .small()
+                    .shadow_xs()
                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                         this.open_start_dialog(window, cx)
                     }))
                     .into_any_element()
             } else {
                 div()
-                    .text_sm()
-                    .font_weight(gpui_kit::FontWeight::BOLD)
-                    .text_color(theme::RED)
-                    .child("至少需要2名选手")
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(icon(IconName::CircleAlert, px(15.), theme::RED))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(theme::RED)
+                            .child("至少需要2名选手"),
+                    )
                     .into_any_element()
             });
 
@@ -76,12 +94,13 @@ impl CrazySaturdayApp {
             .flex()
             .items_center()
             .w_full()
-            .h(px(34.))
-            .bg(rgb(0xdfe6e9))
+            .h(px(38.))
+            .flex_none()
+            .bg(theme::LIST_HEADER_BG)
             .border_b_1()
-            .border_color(theme::BORDER)
-            .text_sm()
-            .font_weight(gpui_kit::FontWeight::BOLD)
+            .border_color(theme::BORDER_SOFT)
+            .text_xs()
+            .font_weight(FontWeight::BOLD)
             .text_color(theme::TEXT)
             .child(
                 div()
@@ -111,12 +130,12 @@ impl CrazySaturdayApp {
                 let row = div()
                     .id(format!("setup-player-row-{index}"))
                     .w_full()
-                    .h(px(34.))
+                    .h(px(40.))
                     .flex()
                     .flex_none()
                     .items_center()
                     .border_b_1()
-                    .border_color(rgb(0xeeeeee))
+                    .border_color(theme::ROW_DIVIDER)
                     .when(selected, |d| d.bg(theme::ROW_SELECTED))
                     .when(!selected && index % 2 == 1, |d| d.bg(theme::ROW_ALT))
                     .when(!selected, |d| d.hover(|s| s.bg(theme::ROW_HOVER)))
@@ -130,47 +149,61 @@ impl CrazySaturdayApp {
                         }
                     }))
                     .child(
-                        div()
-                            .w(px(80.))
-                            .flex_none()
-                            .flex()
-                            .justify_center()
-                            .text_sm()
-                            .child((index + 1).to_string()),
+                        div().w(px(80.)).flex_none().flex().justify_center().child(
+                            div()
+                                .size(px(24.))
+                                .rounded_full()
+                                .bg(if selected {
+                                    theme::BLUE
+                                } else {
+                                    theme::PANEL_BG
+                                })
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(if selected {
+                                    theme::WHITE
+                                } else {
+                                    theme::TEXT_MUTED
+                                })
+                                .child((index + 1).to_string()),
+                        ),
                     )
                     .child(
                         div()
                             .w(px(220.))
                             .flex_none()
+                            .min_w_0()
                             .flex()
                             .justify_center()
+                            .truncate()
                             .text_sm()
+                            .font_weight(if selected {
+                                FontWeight::BOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
+                            .text_color(if selected { theme::HEADER } else { theme::TEXT })
                             .child(player.name.clone()),
                     )
-                    .child(
-                        div()
-                            .flex_1()
-                            .flex()
-                            .justify_center()
-                            .text_sm()
-                            .text_color(theme::ORANGE)
-                            .child(hp_dots(player.initial_lives)),
-                    );
+                    .child(div().flex_1().flex().justify_center().child(hp_value(
+                        player.initial_lives,
+                        player.initial_lives,
+                        px(11.),
+                        theme::HEART_EMPTY_LIGHT,
+                        theme::ORANGE_DARK,
+                        theme::RED,
+                    )));
                 rows.push(row.into_any_element());
             }
         }
 
-        let table_card = div()
+        let table_card = card()
             .flex_1()
             .min_h_0()
             .w_full()
-            .flex()
-            .flex_col()
-            .bg(theme::CARD)
-            .border_1()
-            .border_color(theme::BORDER)
-            .rounded(px(4.))
-            .overflow_hidden()
             .child(table_header)
             .child(
                 div()
@@ -201,8 +234,13 @@ impl CrazySaturdayApp {
         if !self.fixed.is_empty() {
             fixed_suggestions.push(
                 div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
                     .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme::TEXT_MUTED)
+                    .child(icon(IconName::Star, px(12.), theme::ORANGE))
                     .child("固定选手：")
                     .into_any_element(),
             );
@@ -210,9 +248,11 @@ impl CrazySaturdayApp {
                 let suggestion_name = name.clone();
                 fixed_suggestions.push(
                     Button::new(format!("setup-fixed-suggest-{name}"))
+                        .icon(IconName::UserPlus)
                         .label(name)
                         .small()
                         .outline()
+                        .rounded(px(14.))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             this.apply_fixed_to_setup(&suggestion_name, window, cx)
                         }))
@@ -221,34 +261,38 @@ impl CrazySaturdayApp {
             }
         }
 
-        let add_card = div()
+        let add_card = card()
             .flex_none()
             .w_full()
-            .mt_2()
-            .p_3()
-            .bg(theme::CARD)
-            .border_1()
-            .border_color(theme::BORDER)
-            .rounded(px(4.))
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme::TEXT_MUTED)
-                    .child("提示：单击选中选手，双击可编辑选手信息，选中后点击删除按钮可删除"),
-            )
+            .p_4()
+            .gap_3()
+            .child(hint_row(
+                "提示：单击选中选手，双击可编辑选手信息，选中后点击删除按钮可删除",
+            ))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .flex_wrap()
                     .gap_2()
-                    .child(div().text_sm().child("姓名："))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::TEXT)
+                            .child("姓名"),
+                    )
                     .child(Input::new(&self.setup_name).w(px(200.)))
-                    .child(div().text_sm().ml_2().child("HP："))
-                    .children(hp_buttons),
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(theme::TEXT)
+                            .ml_2()
+                            .child("HP"),
+                    )
+                    .children(hp_buttons)
+                    .child(div().ml_1().child(hp_preview(self.setup_hp))),
             )
             .child(
                 div()
@@ -257,6 +301,7 @@ impl CrazySaturdayApp {
                     .gap_2()
                     .child(
                         Button::new("setup-add-player")
+                            .icon(IconName::UserPlus)
                             .label("添加选手")
                             .success()
                             .small()
@@ -266,6 +311,7 @@ impl CrazySaturdayApp {
                     )
                     .child(
                         Button::new("setup-edit-player")
+                            .icon(IconName::SquarePen)
                             .label("编辑选中")
                             .secondary()
                             .small()
@@ -275,6 +321,7 @@ impl CrazySaturdayApp {
                     )
                     .child(
                         Button::new("setup-delete-player")
+                            .icon(IconName::Trash)
                             .label("删除选中")
                             .danger()
                             .small()
@@ -289,7 +336,7 @@ impl CrazySaturdayApp {
                         .flex()
                         .items_center()
                         .flex_wrap()
-                        .gap_1()
+                        .gap(px(6.))
                         .children(fixed_suggestions),
                 )
             });
@@ -305,7 +352,7 @@ impl CrazySaturdayApp {
                     .min_h_0()
                     .flex()
                     .flex_col()
-                    .gap_2()
+                    .gap_3()
                     .px_4()
                     .py_3()
                     .child(toolbar)

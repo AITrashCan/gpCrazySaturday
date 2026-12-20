@@ -62,60 +62,66 @@ impl FixedParticipantManager {
 
     pub fn load(&mut self) {
         let path = &self.filename;
-        let Ok(data) = std::fs::read_to_string(path) else {
-            self.participants = IndexMap::new();
-            return;
+        let data = match std::fs::read_to_string(path) {
+            Ok(data) => data,
+            Err(error) => {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!("读取固定参赛选手文件失败: {error}");
+                }
+                self.participants = IndexMap::new();
+                return;
+            }
         };
         match serde_json::from_str::<IndexMap<String, FixedParticipant>>(&data) {
-            Ok(map) => self.participants = map,
-            Err(err) => {
-                eprintln!("加载固定参赛选手失败: {err}");
+            Ok(participants) => self.participants = participants,
+            Err(error) => {
+                eprintln!("加载固定参赛选手失败: {error}");
                 self.participants = IndexMap::new();
             }
         }
     }
 
-    pub fn save(&self) -> std::io::Result<()> {
-        save_participants(&self.participants, &self.filename)
+    /// 先落盘再替换内存数据，保证磁盘写入失败时内存状态不会与文件不一致。
+    fn commit(&mut self, updated: IndexMap<String, FixedParticipant>) -> Result<(), String> {
+        save_participants(&updated, &self.filename)
+            .map_err(|error| format!("保存固定参赛选手失败：{error}"))?;
+        self.participants = updated;
+        Ok(())
     }
 
-    pub fn add_participant(&mut self, participant: FixedParticipant) -> bool {
+    pub fn add_participant(&mut self, participant: FixedParticipant) -> Result<(), String> {
         if self.participants.contains_key(&participant.name) {
-            return false;
+            return Err(format!("选手'{}'已存在！", participant.name));
         }
-        self.participants
-            .insert(participant.name.clone(), participant);
-        if let Err(err) = self.save() {
-            eprintln!("保存固定参赛选手失败: {err}");
-        }
-        true
+        let mut updated = self.participants.clone();
+        updated.insert(participant.name.clone(), participant);
+        self.commit(updated)
     }
 
-    pub fn update_participant(&mut self, old_name: &str, participant: FixedParticipant) -> bool {
+    pub fn update_participant(
+        &mut self,
+        old_name: &str,
+        participant: FixedParticipant,
+    ) -> Result<(), String> {
         if !self.participants.contains_key(old_name) {
-            return false;
+            return Err(format!("未找到固定参赛选手'{old_name}'！"));
         }
         if old_name != participant.name && self.participants.contains_key(&participant.name) {
-            return false;
+            return Err(format!("选手'{}'已存在！", participant.name));
         }
-        self.participants.shift_remove(old_name);
-        self.participants
-            .insert(participant.name.clone(), participant);
-        if let Err(err) = self.save() {
-            eprintln!("保存固定参赛选手失败: {err}");
-        }
-        true
+        let mut updated = self.participants.clone();
+        updated.shift_remove(old_name);
+        updated.insert(participant.name.clone(), participant);
+        self.commit(updated)
     }
 
-    pub fn delete_participant(&mut self, name: &str) -> bool {
-        if self.participants.shift_remove(name).is_some() {
-            if let Err(err) = self.save() {
-                eprintln!("保存固定参赛选手失败: {err}");
-            }
-            true
-        } else {
-            false
+    pub fn delete_participant(&mut self, name: &str) -> Result<(), String> {
+        if !self.participants.contains_key(name) {
+            return Err(format!("未找到固定参赛选手'{name}'！"));
         }
+        let mut updated = self.participants.clone();
+        updated.shift_remove(name);
+        self.commit(updated)
     }
 
     pub fn get_participant(&self, name: &str) -> Option<&FixedParticipant> {
@@ -140,6 +146,6 @@ fn save_participants(
     path: &Path,
 ) -> std::io::Result<()> {
     let data = serde_json::to_string_pretty(participants)
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
     std::fs::write(path, data)
 }
