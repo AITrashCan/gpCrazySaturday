@@ -8,7 +8,7 @@ use crate::game::player::StatsSortField;
 use crate::theme;
 use crate::ui::{
     card, choice_button, empty_row, hp_color, hp_value, icon, pill_badge, rank_badge,
-    section_header,
+    section_header, segmented_control,
 };
 
 impl CrazySaturdayApp {
@@ -48,18 +48,7 @@ impl CrazySaturdayApp {
                     .bg(theme::PANEL_BG)
                     .border_b_1()
                     .border_color(theme::BORDER_SOFT)
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .p(px(3.))
-                            .rounded(px(8.))
-                            .bg(theme::SURFACE)
-                            .border_1()
-                            .border_color(theme::BORDER_SOFT)
-                            .children(tab_buttons),
-                    ),
+                    .child(segmented_control().children(tab_buttons)),
             )
             .child(
                 div()

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use chrono::NaiveDateTime;
 
 use crate::game::Game;
-use crate::game::player::StatsSortField;
+use crate::game::player::{PlayerId, StatsSortField};
 
 fn timestamp_for_filename(now: &NaiveDateTime) -> String {
     now.format("%Y%m%d_%H%M%S").to_string()
@@ -82,6 +82,17 @@ pub fn export_streak_stats(
     now: &NaiveDateTime,
     directory: &Path,
 ) -> Result<String, String> {
+    let sorted_ids = game.sorted_player_ids(sort_field, reverse);
+    export_streak_stats_with_ids(game, &sorted_ids, now, directory)
+}
+
+/// 按指定选手顺序导出核心数据统计 CSV，供结算页等使用自定义排名的场景调用。
+pub fn export_streak_stats_with_ids(
+    game: &Game,
+    sorted_ids: &[PlayerId],
+    now: &NaiveDateTime,
+    directory: &Path,
+) -> Result<String, String> {
     let filename = format!("核心数据统计_{}.csv", timestamp_for_filename(now));
     let path = directory.join(&filename);
 
@@ -107,9 +118,8 @@ pub fn export_streak_stats(
             String::new(),
         ]);
     } else {
-        let sorted_ids = game.sorted_player_ids(sort_field, reverse);
-        for (index, player_id) in sorted_ids.into_iter().enumerate() {
-            if let Some(player) = game.player(player_id) {
+        for (index, player_id) in sorted_ids.iter().enumerate() {
+            if let Some(player) = game.player(*player_id) {
                 rows.push(vec![
                     (index + 1).to_string(),
                     player.name.clone(),

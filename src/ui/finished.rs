@@ -4,13 +4,93 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FontWeight, div, linear_color_stop, linear_gradient, px,
+    AnyElement, ClickEvent, Context, Div, FontWeight, Pixels, SharedString, div, linear_color_stop,
+    linear_gradient, px,
 };
 
-use crate::app::CrazySaturdayApp;
-use crate::game::player::StatsSortField;
+use crate::app::{CrazySaturdayApp, FinishedLeaderboard};
 use crate::theme;
-use crate::ui::{card, header_bar, icon, rank_badge, section_header};
+use crate::ui::{
+    card, choice_button, header_bar, icon, rank_badge, section_header, segmented_control,
+};
+
+fn ranking_table_header(columns: &[(&'static str, Option<Pixels>)]) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .w_full()
+        .h(px(38.))
+        .flex_none()
+        .bg(theme::LIST_HEADER_BG)
+        .border_b_1()
+        .border_color(theme::BORDER_SOFT)
+        .text_xs()
+        .font_weight(FontWeight::BOLD)
+        .text_color(theme::TEXT)
+        .children(columns.iter().map(|(label, width)| {
+            let cell = div().flex().justify_center().child(*label);
+            match width {
+                Some(width) => cell.w(*width).flex_none(),
+                None => cell.flex_1(),
+            }
+        }))
+}
+
+fn ranking_rank_cell(index: usize) -> Div {
+    div()
+        .w(px(90.))
+        .flex_none()
+        .flex()
+        .justify_center()
+        .child(rank_badge(index, px(24.)))
+}
+
+fn ranking_name_cell(name: impl Into<SharedString>, is_champion: bool) -> Div {
+    div()
+        .w(px(240.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap_1()
+        .when(is_champion, |d| {
+            d.child(icon(IconName::Crown, px(15.), theme::ORANGE_DARK))
+        })
+        .child(div().min_w_0().truncate().child(name.into()))
+}
+
+fn ranking_number_cell(value: impl Into<SharedString>, width: Option<Pixels>) -> Div {
+    let cell = div()
+        .flex()
+        .justify_center()
+        .font_family(theme::MONO_FONT_FAMILY)
+        .child(value.into());
+    match width {
+        Some(width) => cell.w(width).flex_none(),
+        None => cell.flex_1(),
+    }
+}
+
+fn ranking_row(index: usize, is_champion: bool, cells: Vec<AnyElement>) -> AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .w_full()
+        .h(px(40.))
+        .flex_none()
+        .border_b_1()
+        .border_color(theme::ROW_DIVIDER)
+        .when(is_champion, |d| d.bg(theme::GOLD_BG))
+        .when(!is_champion && index % 2 == 1, |d| d.bg(theme::ROW_ALT))
+        .when(!is_champion, |d| d.hover(|s| s.bg(theme::ROW_HOVER)))
+        .text_sm()
+        .when(is_champion, |d| {
+            d.text_color(theme::ORANGE_DARK)
+                .font_weight(FontWeight::BOLD)
+        })
+        .children(cells)
+        .into_any_element()
+}
 
 impl CrazySaturdayApp {
     pub fn render_finished(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -142,134 +222,152 @@ impl CrazySaturdayApp {
                 .into_any_element(),
         };
 
-        let table_header = div()
+        let leaderboard_tabs = div()
+            .flex_none()
+            .w_full()
             .flex()
             .items_center()
-            .w_full()
-            .h(px(38.))
-            .flex_none()
-            .bg(theme::LIST_HEADER_BG)
+            .justify_between()
+            .gap_2()
+            .p_2()
+            .bg(theme::PANEL_BG)
             .border_b_1()
             .border_color(theme::BORDER_SOFT)
-            .text_xs()
-            .font_weight(FontWeight::BOLD)
-            .text_color(theme::TEXT)
             .child(
-                div()
-                    .w(px(90.))
+                segmented_control()
                     .flex_none()
-                    .flex()
-                    .justify_center()
-                    .child("排名"),
+                    .child(choice_button(
+                        "finished-ranking-stats",
+                        "统计排行",
+                        self.finished_leaderboard == FinishedLeaderboard::Stats,
+                        cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            this.set_finished_leaderboard(FinishedLeaderboard::Stats, cx)
+                        }),
+                    ))
+                    .child(choice_button(
+                        "finished-ranking-elimination",
+                        "淘汰顺序排行",
+                        self.finished_leaderboard == FinishedLeaderboard::EliminationOrder,
+                        cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            this.set_finished_leaderboard(FinishedLeaderboard::EliminationOrder, cx)
+                        }),
+                    )),
             )
             .child(
                 div()
-                    .w(px(240.))
-                    .flex_none()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
-                    .justify_center()
-                    .child("姓名"),
-            )
-            .child(
-                div()
-                    .w(px(110.))
-                    .flex_none()
-                    .flex()
-                    .justify_center()
-                    .child("胜场"),
-            )
-            .child(
-                div()
-                    .w(px(110.))
-                    .flex_none()
-                    .flex()
-                    .justify_center()
-                    .child("负场"),
-            )
-            .child(div().flex_1().flex().justify_center().child("最长连胜"));
+                    .justify_end()
+                    .text_xs()
+                    .text_color(theme::TEXT_MUTED)
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(match self.finished_leaderboard {
+                                FinishedLeaderboard::Stats => "按胜场数降序、负场数升序排名",
+                                FinishedLeaderboard::EliminationOrder => {
+                                    "冠军居首，其余按淘汰时间由晚到早排列"
+                                }
+                            }),
+                    ),
+            );
 
-        let sorted_ids = self.game.sorted_player_ids(StatsSortField::MaxStreak, true);
-        let mut rows: Vec<AnyElement> = Vec::new();
-        for (index, player_id) in sorted_ids.into_iter().enumerate() {
-            let Some(player) = self.game.player(player_id) else {
-                continue;
-            };
-            let is_champion = champion_id == Some(player_id);
-            let row = div()
-                .flex()
-                .items_center()
-                .w_full()
-                .h(px(40.))
-                .flex_none()
-                .border_b_1()
-                .border_color(theme::ROW_DIVIDER)
-                .when(is_champion, |d| d.bg(theme::GOLD_BG))
-                .when(!is_champion && index % 2 == 1, |d| d.bg(theme::ROW_ALT))
-                .when(!is_champion, |d| d.hover(|s| s.bg(theme::ROW_HOVER)))
-                .text_sm()
-                .when(is_champion, |d| {
-                    d.text_color(theme::ORANGE_DARK)
-                        .font_weight(FontWeight::BOLD)
-                })
-                .child(
-                    div()
-                        .w(px(90.))
-                        .flex_none()
-                        .flex()
-                        .justify_center()
-                        .child(rank_badge(index, px(24.))),
-                )
-                .child(
-                    div()
-                        .w(px(240.))
-                        .flex_none()
+        let (table_header, rows) = match self.finished_leaderboard {
+            FinishedLeaderboard::Stats => {
+                let table_header = ranking_table_header(&[
+                    ("排名", Some(px(90.))),
+                    ("姓名", Some(px(240.))),
+                    ("胜场", Some(px(110.))),
+                    ("负场", Some(px(110.))),
+                    ("最长连胜", None),
+                ]);
+
+                let sorted_ids = self.game.finished_stats_ranked_ids();
+                let mut rows: Vec<AnyElement> = Vec::new();
+                for (index, player_id) in sorted_ids.into_iter().enumerate() {
+                    let Some(player) = self.game.player(player_id) else {
+                        continue;
+                    };
+                    let is_champion = champion_id == Some(player_id);
+                    let cells = vec![
+                        ranking_rank_cell(index).into_any_element(),
+                        ranking_name_cell(player.name.clone(), is_champion).into_any_element(),
+                        ranking_number_cell(player.wins.to_string(), Some(px(110.)))
+                            .into_any_element(),
+                        ranking_number_cell(player.losses.to_string(), Some(px(110.)))
+                            .into_any_element(),
+                        ranking_number_cell(player.max_streak.to_string(), None).into_any_element(),
+                    ];
+                    rows.push(ranking_row(index, is_champion, cells));
+                }
+                (table_header, rows)
+            }
+            FinishedLeaderboard::EliminationOrder => {
+                let table_header = ranking_table_header(&[
+                    ("排名", Some(px(90.))),
+                    ("姓名", Some(px(240.))),
+                    ("淘汰顺序", None),
+                ]);
+
+                let ranked_ids = self.game.elimination_ranked_ids();
+                let mut rows: Vec<AnyElement> = Vec::new();
+                for (index, player_id) in ranked_ids.into_iter().enumerate() {
+                    let Some(player) = self.game.player(player_id) else {
+                        continue;
+                    };
+                    let is_champion = champion_id == Some(player_id);
+                    let (status_icon, status_icon_color, elimination_status) = if is_champion {
+                        (IconName::Trophy, theme::ORANGE_DARK, "冠军".to_string())
+                    } else if let Some(position) =
+                        self.game.eliminated.iter().position(|id| *id == player_id)
+                    {
+                        (
+                            IconName::Skull,
+                            theme::TEXT_MUTED,
+                            format!("第 {} 位淘汰", position + 1),
+                        )
+                    } else {
+                        (IconName::Info, theme::TEXT_MUTED, "未被淘汰".to_string())
+                    };
+                    let status_cell = div()
+                        .flex_1()
                         .flex()
                         .items_center()
                         .justify_center()
                         .gap_1()
-                        .when(is_champion, |d| {
-                            d.child(icon(IconName::Crown, px(15.), theme::ORANGE_DARK))
-                        })
-                        .child(div().min_w_0().truncate().child(player.name.clone())),
-                )
-                .child(
-                    div()
-                        .w(px(110.))
-                        .flex_none()
-                        .flex()
-                        .justify_center()
-                        .font_family(theme::MONO_FONT_FAMILY)
-                        .child(player.wins.to_string()),
-                )
-                .child(
-                    div()
-                        .w(px(110.))
-                        .flex_none()
-                        .flex()
-                        .justify_center()
-                        .font_family(theme::MONO_FONT_FAMILY)
-                        .child(player.losses.to_string()),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .justify_center()
-                        .font_family(theme::MONO_FONT_FAMILY)
-                        .child(player.max_streak.to_string()),
-                );
-            rows.push(row.into_any_element());
-        }
+                        .child(icon(status_icon, px(14.), status_icon_color))
+                        .child(elimination_status);
+                    let cells = vec![
+                        ranking_rank_cell(index).into_any_element(),
+                        ranking_name_cell(player.name.clone(), is_champion).into_any_element(),
+                        status_cell.into_any_element(),
+                    ];
+                    rows.push(ranking_row(index, is_champion, cells));
+                }
+                (table_header, rows)
+            }
+        };
+
+        let stats_scroll_id = match self.finished_leaderboard {
+            FinishedLeaderboard::Stats => "finished-stats-scroll",
+            FinishedLeaderboard::EliminationOrder => "finished-elimination-scroll",
+        };
 
         let stats_card = card()
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(section_header("选手统计排行", theme::PURPLE))
+            .child(section_header(
+                self.finished_leaderboard.title(),
+                theme::PURPLE,
+            ))
+            .child(leaderboard_tabs)
             .child(table_header)
             .child(
                 div()
-                    .id("finished-stats-scroll")
+                    .id(stats_scroll_id)
                     .flex_1()
                     .min_h_0()
                     .flex()
@@ -285,6 +383,39 @@ impl CrazySaturdayApp {
             .items_center()
             .justify_center()
             .gap_3()
+            .child(
+                Button::new("finished-back")
+                    .icon(IconName::House)
+                    .label("回到主界面")
+                    .warning()
+                    .large()
+                    .shadow_xs()
+                    .on_click(
+                        cx.listener(|this, _: &ClickEvent, _window, cx| this.back_to_setup(cx)),
+                    ),
+            )
+            .child(
+                Button::new("finished-export-match")
+                    .icon(IconName::FileDown)
+                    .label("导出本局对局详情")
+                    .success()
+                    .large()
+                    .shadow_xs()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.export_match_records(window, cx)
+                    })),
+            )
+            .child(
+                Button::new("finished-export-stats")
+                    .icon(IconName::FileDown)
+                    .label("导出本局核心统计")
+                    .success()
+                    .large()
+                    .shadow_xs()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.export_finished_streak_stats(window, cx)
+                    })),
+            )
             .child(
                 Button::new("finished-restart")
                     .icon(IconName::RotateCcw)

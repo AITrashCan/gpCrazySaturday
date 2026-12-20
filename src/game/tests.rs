@@ -402,6 +402,66 @@ fn player_quit_from_each_position() -> Result<()> {
 }
 
 #[test]
+fn finished_stats_ranking_orders_by_wins_then_losses_then_streak() -> Result<()> {
+    let directory = temp_dir("finished_stats_rank")?;
+    let mut game = build_game(
+        &[("A", 2), ("B", 2), ("C", 2), ("D", 2)],
+        &[(2, Some("A"), Some("B"), &["C", "D"])],
+        &[],
+        &directory.join("states.json"),
+    )?;
+    {
+        let player_a = game.player_mut(id_of(&game, "A")?).context("A missing")?;
+        player_a.wins = 2;
+        player_a.losses = 1;
+        player_a.max_streak = 4;
+    }
+    {
+        let player_b = game.player_mut(id_of(&game, "B")?).context("B missing")?;
+        player_b.wins = 2;
+        player_b.losses = 0;
+        player_b.max_streak = 1;
+    }
+    {
+        let player_c = game.player_mut(id_of(&game, "C")?).context("C missing")?;
+        player_c.wins = 1;
+        player_c.losses = 0;
+        player_c.max_streak = 3;
+    }
+    {
+        let player_d = game.player_mut(id_of(&game, "D")?).context("D missing")?;
+        player_d.wins = 1;
+        player_d.losses = 2;
+        player_d.max_streak = 1;
+    }
+    let ranked_names = names_of(&game, &game.finished_stats_ranked_ids());
+    assert_eq!(ranked_names, vec!["B", "A", "C", "D"]);
+    Ok(())
+}
+
+#[test]
+fn elimination_order_ranking_puts_champion_first_then_latest_eliminated() -> Result<()> {
+    let directory = temp_dir("elimination_rank")?;
+    let mut game = build_game(
+        &[("A", 3), ("B", 3), ("C", 3), ("D", 3)],
+        &[(2, Some("A"), Some("B"), &["C"])],
+        &["D"],
+        &directory.join("states.json"),
+    )?;
+    let player_b = id_of(&game, "B")?;
+    let player_c = id_of(&game, "C")?;
+    let player_d = id_of(&game, "D")?;
+    assert!(game.player_quit(player_b));
+    assert!(game.player_quit(player_d));
+    assert!(game.player_quit(player_c));
+    assert_eq!(game.game_state, GameState::Finished);
+    assert_eq!(game.winner, Some(id_of(&game, "A")?));
+    let ranked_names = names_of(&game, &game.elimination_ranked_ids());
+    assert_eq!(ranked_names, vec!["A", "C", "D", "B"]);
+    Ok(())
+}
+
+#[test]
 fn add_challenger_and_destiny_change() -> Result<()> {
     let directory = temp_dir("join_destiny")?;
     let mut game = build_game(
@@ -670,6 +730,33 @@ fn csv_exports_match_original_format() -> Result<()> {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "排名,姓名,最大连胜,当前连胜,胜场数,负场数,胜率");
     assert_eq!(lines[1], "1,A,1,1,1,0,100%");
+    assert_eq!(lines[2], "2,B,0,0,0,1,0%");
+    Ok(())
+}
+
+#[test]
+fn custom_order_stats_export_preserves_given_ids() -> Result<()> {
+    let directory = temp_dir("csv_custom_order")?;
+    let mut game = build_game(
+        &[("A", 2), ("B", 2), ("C", 2)],
+        &[(2, Some("A"), Some("B"), &[])],
+        &["C"],
+        &directory.join("states.json"),
+    )?;
+    let player_b = id_of(&game, "B")?;
+    assert!(game.eliminate_player(player_b, 2));
+    let player_c = id_of(&game, "C")?;
+    let now = NaiveDate::from_ymd_opt(2026, 12, 20)
+        .context("invalid test date")?
+        .and_hms_opt(17, 30, 25)
+        .context("invalid test time")?;
+    let filename =
+        export::export_streak_stats_with_ids(&game, &[player_c, player_b], &now, &directory)
+            .map_err(anyhow::Error::msg)?;
+    let text = String::from_utf8(fs::read(directory.join(&filename))?[3..].to_vec())?;
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "排名,姓名,最大连胜,当前连胜,胜场数,负场数,胜率");
+    assert_eq!(lines[1], "1,C,0,0,0,0,0%");
     assert_eq!(lines[2], "2,B,0,0,0,1,0%");
     Ok(())
 }

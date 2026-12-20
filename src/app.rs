@@ -99,6 +99,22 @@ impl SidebarTab {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FinishedLeaderboard {
+    #[default]
+    Stats,
+    EliminationOrder,
+}
+
+impl FinishedLeaderboard {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Stats => "选手统计排行",
+            Self::EliminationOrder => "淘汰顺序排行",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastKind {
     Success,
@@ -214,6 +230,7 @@ pub struct CrazySaturdayApp {
     pub active_tab: SidebarTab,
     pub stats_sort: StatsSortField,
     pub stats_reverse: bool,
+    pub finished_leaderboard: FinishedLeaderboard,
     pub selected_player: Option<PlayerId>,
     pub selected_fixed: Option<SharedString>,
     pub dialog: Option<DialogState>,
@@ -271,6 +288,7 @@ impl CrazySaturdayApp {
             active_tab: SidebarTab::OutsideWaiting,
             stats_sort: StatsSortField::MaxStreak,
             stats_reverse: true,
+            finished_leaderboard: FinishedLeaderboard::default(),
             selected_player: None,
             selected_fixed: None,
             dialog: None,
@@ -718,6 +736,7 @@ impl CrazySaturdayApp {
         self.active_tab = SidebarTab::OutsideWaiting;
         self.stats_sort = StatsSortField::MaxStreak;
         self.stats_reverse = true;
+        self.finished_leaderboard = FinishedLeaderboard::default();
         self.close_dialog(cx);
         if started {
             self.screen = if self.game.game_state == GameState::Finished {
@@ -753,6 +772,7 @@ impl CrazySaturdayApp {
             self.dialog = None;
             self.dialog_subs.clear();
             self.active_tab = SidebarTab::OutsideWaiting;
+            self.finished_leaderboard = FinishedLeaderboard::default();
             self.screen = if self.game.game_state == GameState::Finished {
                 Screen::Finished
             } else {
@@ -774,6 +794,7 @@ impl CrazySaturdayApp {
         self.selected_player = None;
         self.dialog = None;
         self.dialog_subs.clear();
+        self.finished_leaderboard = FinishedLeaderboard::default();
         self.screen = if self.game.game_state == GameState::Finished {
             Screen::Finished
         } else {
@@ -822,9 +843,13 @@ impl CrazySaturdayApp {
         cx.notify();
     }
 
-    pub fn export_match_records(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let now = chrono::Local::now().naive_local();
-        match export::export_match_records(&self.game, &now, &export::current_dir()) {
+    fn finish_export(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        result: Result<String, String>,
+    ) {
+        match result {
             Ok(filename) => self.toast(
                 window,
                 cx,
@@ -836,24 +861,34 @@ impl CrazySaturdayApp {
         cx.notify();
     }
 
+    pub fn export_match_records(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = chrono::Local::now().naive_local();
+        let result = export::export_match_records(&self.game, &now, &export::current_dir());
+        self.finish_export(window, cx, result);
+    }
+
     pub fn export_streak_stats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let now = chrono::Local::now().naive_local();
-        match export::export_streak_stats(
+        let result = export::export_streak_stats(
             &self.game,
             self.stats_sort,
             self.stats_reverse,
             &now,
             &export::current_dir(),
-        ) {
-            Ok(filename) => self.toast(
-                window,
-                cx,
-                ToastKind::Success,
-                format!("成功导出到：{filename}"),
-            ),
-            Err(error) => self.toast(window, cx, ToastKind::Error, format!("导出失败：{error}")),
-        }
-        cx.notify();
+        );
+        self.finish_export(window, cx, result);
+    }
+
+    pub fn export_finished_streak_stats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let now = chrono::Local::now().naive_local();
+        let sorted_ids = self.game.finished_stats_ranked_ids();
+        let result = export::export_streak_stats_with_ids(
+            &self.game,
+            &sorted_ids,
+            &now,
+            &export::current_dir(),
+        );
+        self.finish_export(window, cx, result);
     }
 
     pub fn toggle_stats_sort(&mut self, field: StatsSortField, cx: &mut Context<Self>) {
@@ -863,6 +898,15 @@ impl CrazySaturdayApp {
             self.stats_sort = field;
             self.stats_reverse = true;
         }
+        cx.notify();
+    }
+
+    pub fn set_finished_leaderboard(
+        &mut self,
+        leaderboard: FinishedLeaderboard,
+        cx: &mut Context<Self>,
+    ) {
+        self.finished_leaderboard = leaderboard;
         cx.notify();
     }
 

@@ -238,6 +238,19 @@ pub fn hp_color(current: i32) -> Rgba {
     }
 }
 
+/// 分段切换控件容器：内嵌白色圆角条，配合 choice_button 使用
+pub fn segmented_control() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .p(px(3.))
+        .rounded(px(8.))
+        .bg(theme::SURFACE)
+        .border_1()
+        .border_color(theme::BORDER_SOFT)
+}
+
 /// 单选风格的圆角小按钮（选中高亮）
 pub fn choice_button(
     id: impl Into<ElementId>,

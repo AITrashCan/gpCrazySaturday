@@ -1434,6 +1434,44 @@ impl Game {
     pub fn sorted_player_ids(&self, field: StatsSortField, reverse: bool) -> Vec<PlayerId> {
         sorted_player_ids(&self.players, field, reverse)
     }
+
+    /// 结算页「选手统计排行」：按胜场数降序、负场数升序、最长连胜降序排列。
+    pub fn finished_stats_ranked_ids(&self) -> Vec<PlayerId> {
+        let mut ranked_players: Vec<&Player> = self.players.iter().collect();
+        ranked_players.sort_by(|left, right| {
+            right
+                .wins
+                .cmp(&left.wins)
+                .then_with(|| left.losses.cmp(&right.losses))
+                .then_with(|| right.max_streak.cmp(&left.max_streak))
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        ranked_players.into_iter().map(|player| player.id).collect()
+    }
+
+    /// 结算页「淘汰顺序排行」：冠军第一，其后按淘汰时间倒序（越晚淘汰名次越高），
+    /// 最后补充未出现在淘汰列表中的剩余选手。
+    pub fn elimination_ranked_ids(&self) -> Vec<PlayerId> {
+        let mut ranked = Vec::new();
+        let mut seen_ids = HashSet::new();
+        if let Some(winner_id) = self.winner
+            && self.player(winner_id).is_some()
+            && seen_ids.insert(winner_id)
+        {
+            ranked.push(winner_id);
+        }
+        for player_id in self.eliminated.iter().rev() {
+            if self.player(*player_id).is_some() && seen_ids.insert(*player_id) {
+                ranked.push(*player_id);
+            }
+        }
+        for player in &self.players {
+            if seen_ids.insert(player.id) {
+                ranked.push(player.id);
+            }
+        }
+        ranked
+    }
 }
 
 #[cfg(test)]
